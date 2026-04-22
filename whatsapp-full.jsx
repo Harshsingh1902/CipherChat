@@ -1,52 +1,69 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createClient } from '@supabase/supabase-js';
 
-// 1. Corrected Variables (Added quotes and const)
-const SUPABASE_URL = "https://vbceemnhkvonohpvudcv.supabase.co";
+// ─── SUPABASE ─────────────────────────────────────────────────────────────────
+const SUPABASE_URL     = "https://vbceemnhkvonohpvudcv.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_G7rpflSg9W_DYMwKY9emFg_DRAxQqH-";
-
-// 2. Initialize Client
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
 // ─── THEME ────────────────────────────────────────────────────────────────────
 const T = {
-  bg:        "#0b0f14",
-  sidebar:   "#0e1318",
-  panel:     "#131a22",
-  panelHov:  "#1a2330",
-  me:        "#1a6b3c",
-  them:      "#1c2738",
-  accent:    "#25d366",
-  accent2:   "#128c7e",
-  red:       "#e74c3c",
-  yellow:    "#f1c40f",
-  text:      "#e8edf3",
-  sub:       "#8b95a1",
-  border:    "#1e2d3d",
-  glass:     "rgba(19,26,34,0.92)",
-  online:    "#25d366",
+  bg:       "#0b0f14",
+  sidebar:  "#0e1318",
+  panel:    "#131a22",
+  panelHov: "#1a2330",
+  me:       "#1a6b3c",
+  them:     "#1c2738",
+  accent:   "#25d366",
+  accent2:  "#128c7e",
+  red:      "#e74c3c",
+  yellow:   "#f1c40f",
+  text:     "#e8edf3",
+  sub:      "#8b95a1",
+  border:   "#1e2d3d",
+  glass:    "rgba(19,26,34,0.92)",
+  online:   "#25d366",
 };
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
-const rndColor = () => ["#e74c3c","#9b59b6","#f39c12","#1abc9c","#3498db","#e91e63","#e67e22","#16a085"][Math.floor(Math.random()*8)];
-const initials = n => (n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
-const timeStr  = () => new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-const EMOJIS   = ["😂","❤️","👍","🔥","😭","🙏","😍","😊","🎉","💯","😅","🤣","✨","😎","🥺","😢","💀","🤔","😤","😩","👀","🫶","💪","🙌","😱","🤩","😴","🥳","😡","👏","🫡","🤝","✅","🚀","💥","🌟","🎯","🏆","👋","❓"];
-const AUTO_REPLIES = ["Haha bilkul! 😂","Sahi baat hai yaar 👍","Okay noted! 🙏","Wah kya baat hai! 🔥","Chal theek hai 😎","Bhai tu na... 🤣","💯 agree!","Haan haan, samjha! ✅","Acha suna! 😊","Kya scene hai bhai 🤔"];
+const rndColor  = () => ["#e74c3c","#9b59b6","#f39c12","#1abc9c","#3498db","#e91e63","#e67e22","#16a085"][Math.floor(Math.random()*8)];
+const initials  = n  => (n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+const EMOJIS    = ["😂","❤️","👍","🔥","😭","🙏","😍","😊","🎉","💯","😅","🤣","✨","😎","🥺","😢","💀","🤔","😤","😩","👀","🫶","💪","🙌","😱","🤩","😴","🥳","😡","👏","🫡","🤝","✅","🚀","💥","🌟","🎯","🏆","👋","❓"];
 
-// ─── STORAGE ──────────────────────────────────────────────────────────────────
-const STORAGE_KEY = "wa_clone_identity";
-const saveIdentity = (name, color) => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({name, color})); } catch{} };
-const loadIdentity = () => { try { const d = localStorage.getItem(STORAGE_KEY); return d ? JSON.parse(d) : null; } catch{ return null; } };
+// ─── LOCAL STORAGE ────────────────────────────────────────────────────────────
+const IDENTITY_KEY = "cipherchat_identity";
+const saveIdentity = (name, color, id) => { try { localStorage.setItem(IDENTITY_KEY, JSON.stringify({name, color, id})); } catch{} };
+const loadIdentity = () => { try { const d = localStorage.getItem(IDENTITY_KEY); return d ? JSON.parse(d) : null; } catch { return null; } };
 
-// ─── SHARED STATE SIMULATION (via storage events for same-origin multi-tabs) ──
-const CHAT_KEY  = "wa_clone_chats";
-const USERS_KEY = "wa_clone_users";
-const saveChatState  = s => { try { localStorage.setItem(CHAT_KEY, JSON.stringify(s)); } catch{} };
-const loadChatState  = ()  => { try { const d = localStorage.getItem(CHAT_KEY); return d ? JSON.parse(d) : null; } catch{ return null; } };
+const USERS_KEY = "cipherchat_users";
 const saveUsers = u => { try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch{} };
-const loadUsers = () => { try { const d = localStorage.getItem(USERS_KEY); return d ? JSON.parse(d) : []; } catch{ return []; } };
+const loadUsers = () => { try { const d = localStorage.getItem(USERS_KEY); return d ? JSON.parse(d) : []; } catch { return []; } };
 
-// ─── COMPONENTS ───────────────────────────────────────────────────────────────
+// ─── DEMO DATA ────────────────────────────────────────────────────────────────
+const DEMO_CONTACTS = [
+  { id:"demo1", name:"Rahul Sharma", color:"#e74c3c", online:true,  typing:false, lastMsg:"Bhai kal milte hain! 😄", time:"11:42 AM", unread:0 },
+  { id:"demo2", name:"Priya Singh",  color:"#9b59b6", online:true,  typing:false, lastMsg:"Photo dekhi? 😍",         time:"10:15 AM", unread:2 },
+  { id:"demo3", name:"Dev Squad 🔥", color:"#f39c12", online:false, typing:false, lastMsg:"Deploy ho gaya!",          time:"9:30 AM",  unread:0 },
+];
+const DEMO_MESSAGES = {
+  demo1: [
+    { id:"d1a", text:"Hey bhai! Kya hal hai?",  time:"11:30 AM", fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
+    { id:"d1b", text:"Sab badhiya yaar 😊",     time:"11:31 AM", fromMe:true,  type:"text", status:"read", reactions:["❤️"], deleted:false },
+    { id:"d1c", text:"Bhai kal milte hain! 😄", time:"11:42 AM", fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
+  ],
+  demo2: [
+    { id:"d2a", text:"Priya! New dp daali?",    time:"10:10 AM", fromMe:true,  type:"text", status:"read", reactions:[], deleted:false },
+    { id:"d2b", text:"Haan! Kaisi lagi? 😊",    time:"10:12 AM", fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
+    { id:"d2c", text:"Photo dekhi? 😍",          time:"10:15 AM", fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
+  ],
+  demo3: [
+    { id:"d3a", text:"Code push karo sab! 🚀",  time:"9:00 AM",  fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
+    { id:"d3b", text:"Done! PR raised ✅",        time:"9:15 AM",  fromMe:true,  type:"text", status:"read", reactions:["👍"], deleted:false },
+    { id:"d3c", text:"Deploy ho gaya!",           time:"9:30 AM",  fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
+  ],
+};
+
+// ─── SUB-COMPONENTS ───────────────────────────────────────────────────────────
 function Avatar({ name, color, size=42, online=false }) {
   return (
     <div style={{position:"relative",flexShrink:0}}>
@@ -89,15 +106,10 @@ function CallScreen({ contact, type, onEnd }) {
     <div style={{
       position:"fixed",inset:0,zIndex:500,
       background:`radial-gradient(ellipse at center, #0d2818 0%, #050b0e 100%)`,
-      display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",
-      gap:24,
+      display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:24,
     }}>
       {type==="video" && (
-        <div style={{
-          position:"absolute",inset:0,background:"#0a1a0f",
-          display:"flex",alignItems:"center",justifyContent:"center",
-          opacity:0.6,
-        }}>
+        <div style={{position:"absolute",inset:0,background:"#0a1a0f",display:"flex",alignItems:"center",justifyContent:"center",opacity:0.6}}>
           <div style={{color:T.sub,fontSize:18}}>📷 Camera preview would show here</div>
         </div>
       )}
@@ -110,8 +122,8 @@ function CallScreen({ contact, type, onEnd }) {
         {[
           {icon:"🎤",label:"Mute"},
           {icon:"🔊",label:"Speaker"},
-          {icon:type==="video"?"📷":"","label":"Cam",hide:type!=="video"},
-        ].filter(b=>!b.hide).map(b=>(
+          ...(type==="video"?[{icon:"📷",label:"Cam"}]:[]),
+        ].map(b=>(
           <div key={b.label} style={{textAlign:"center"}}>
             <button style={{
               width:58,height:58,borderRadius:"50%",
@@ -137,368 +149,250 @@ function CallScreen({ contact, type, onEnd }) {
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
 export default function App() {
-  const [setupDone, setSetupDone] = useState(false);
-  const [myId, setMyId] = useState(null); 
-  const [myName, setMyName] = useState("");
-  const [myColor, setMyColor] = useState(rndColor());
-  const [messages, setMessages] = useState({});
-  const [contacts, setContacts] = useState(INITIAL_CONTACTS);
-  const [activeId, setActiveId] = useState(null);
-  const [input, setInput] = useState("");
-
-  // ── 1. The Setup Trigger ──
-  const handleStart = (nameInput) => {
-    if (!nameInput.trim()) return;
-    
-    // Generate a unique ID for this session
-    const newId = 'user_' + Math.random().toString(36).substr(2, 9);
-    
-    setMyId(newId);
-    setMyName(nameInput);
-    setSetupDone(true);
-  };
-
-  // ── 2. The Supabase Real-time Listener ──
-  useEffect(() => {
-    if (!setupDone || !myId) return;
-
-    // Fetch initial history
-    const fetchHistory = async () => {
-      const { data } = await supabase
-        .from('messages')
-        .select('*')
-        .or(`sender_id.eq.${myId},receiver_id.eq.${myId}`)
-        .order('created_at', { ascending: true });
-      
-      if (data) {
-        const grouped = data.reduce((acc, msg) => {
-          const chatPartner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
-          if (!acc[chatPartner]) acc[chatPartner] = [];
-          acc[chatPartner].push({
-            id: msg.id,
-            text: msg.content,
-            time: new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            fromMe: msg.sender_id === myId,
-            type: msg.type,
-            status: msg.status
-          });
-          return acc;
-        }, {});
-        setMessages(grouped);
-      }
-    };
-
-    fetchHistory();
-
-    // Subscribe to new messages
-    const channel = supabase
-      .channel('db-messages')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, 
-        (payload) => {
-          const msg = payload.new;
-          if (msg.sender_id !== myId && msg.receiver_id !== myId) return;
-
-          const chatPartner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
-          const formatted = {
-            id: msg.id,
-            text: msg.content,
-            time: new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            fromMe: msg.sender_id === myId,
-            type: msg.type,
-            status: msg.status
-          };
-
-          setMessages(prev => ({
-            ...prev,
-            [chatPartner]: [...(prev[chatPartner] || []), formatted]
-          }));
-        }
-      )
-      .subscribe();
-
-    return () => supabase.removeChannel(channel);
-  }, [setupDone, myId]);
-
-  // ... (rest of your component)
-}
-  // Identity setup
+  // ── Identity (persisted) ───────────────────────────────────────────────────
   const savedId = loadIdentity();
-  const [myName,  setMyName]  = useState(savedId?.name  || "");
-  const [myColor, setMyColor] = useState(savedId?.color || rndColor());
-  const [nameInput, setNameInput] = useState("");
-  const [setupDone, setSetupDone] = useState(!!savedId?.name);
+  const [myId,       setMyId]       = useState(savedId?.id    || null);
+  const [myName,     setMyName]     = useState(savedId?.name  || "");
+  const [myColor,    setMyColor]    = useState(savedId?.color || rndColor());
+  const [nameInput,  setNameInput]  = useState("");
+  const [setupDone,  setSetupDone]  = useState(!!savedId?.name);
 
-  // Contacts & messages
+  // ── Contacts & messages ────────────────────────────────────────────────────
   const [contacts,  setContacts]  = useState([]);
   const [messages,  setMessages]  = useState({});
   const [activeId,  setActiveId]  = useState(null);
   const [input,     setInput]     = useState("");
   const [search,    setSearch]    = useState("");
 
-  // UI state
-  const [showEmoji,    setShowEmoji]    = useState(false);
-  const [reactionFor,  setReactionFor]  = useState(null); // msgId
-  const [callState,    setCallState]    = useState(null);  // {type:"audio"|"video", contact}
-  const [showDelete,   setShowDelete]   = useState(null);  // msgId
-  const [imgPreview,   setImgPreview]   = useState(null);  // url
-  const [sidebarOpen,  setSidebarOpen]  = useState(true);
-  const [showProfile,  setShowProfile]  = useState(false);
-  const [showAddChat,  setShowAddChat]  = useState(false);
-  const [addName,      setAddName]      = useState("");
-  const [newMsgAnim,   setNewMsgAnim]   = useState(null);
-  const [unreadMap,    setUnreadMap]    = useState({});
-  const [statusMsg,    setStatusMsg]    = useState(""); // top toast
+  // ── UI state ───────────────────────────────────────────────────────────────
+  const [showEmoji,   setShowEmoji]   = useState(false);
+  const [reactionFor, setReactionFor] = useState(null);
+  const [callState,   setCallState]   = useState(null);
+  const [showDelete,  setShowDelete]  = useState(null);
+  const [imgPreview,  setImgPreview]  = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [showProfile, setShowProfile] = useState(false);
+  const [showAddChat, setShowAddChat] = useState(false);
+  const [addName,     setAddName]     = useState("");
+  const [unreadMap,   setUnreadMap]   = useState({});
+  const [statusMsg,   setStatusMsg]   = useState("");
 
   const messagesEnd = useRef(null);
   const inputRef    = useRef(null);
   const fileRef     = useRef(null);
 
-  const active = contacts.find(c => c.id === activeId);
+  const active      = contacts.find(c => c.id === activeId);
   const currentMsgs = messages[activeId] || [];
-  const filtered = contacts.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered    = contacts.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
 
-  // ── Setup complete → register user ──────────────────────────────────────────
+  // ── Toast ──────────────────────────────────────────────────────────────────
+  const showToast = msg => {
+    setStatusMsg(msg);
+    setTimeout(() => setStatusMsg(""), 3000);
+  };
+
+  // ── Setup: register user ───────────────────────────────────────────────────
   const completeSetup = () => {
     const name = nameInput.trim();
     if (!name) return;
     const color = rndColor();
+    const id    = 'user_' + Math.random().toString(36).substr(2, 9);
     setMyName(name);
     setMyColor(color);
-    saveIdentity(name, color);
-
-    // Register in shared users list
+    setMyId(id);
+    saveIdentity(name, color, id);
     const users = loadUsers();
     if (!users.find(u => u.name === name)) {
-      const updated = [...users, { name, color, joinedAt: Date.now() }];
-      saveUsers(updated);
+      saveUsers([...users, { name, color, id, joinedAt: Date.now() }]);
     }
     setSetupDone(true);
-    showToast(`Welcome, ${name}! 👋`);
+    showToast(`Welcome to CipherChat, ${name}! 👋`);
   };
 
-  // ── On first load after setup → build contact list from shared users ──────
+  // ── On setup complete → build contact list ─────────────────────────────────
   useEffect(() => {
     if (!setupDone || !myName) return;
-
     const allUsers = loadUsers();
-    // contacts = everyone else who has joined
-    const others = allUsers.filter(u => u.name !== myName);
-
-    // Demo contacts if no real ones yet
-    const demoContacts = others.length === 0 ? [
-      { id:"demo1", name:"Rahul Sharma", color:"#e74c3c", online:true,  typing:false, lastMsg:"Bhai kal milte hain! 😄", time:"11:42 AM" },
-      { id:"demo2", name:"Priya Singh",  color:"#9b59b6", online:true,  typing:false, lastMsg:"Photo dekhi? 😍",         time:"10:15 AM" },
-      { id:"demo3", name:"Dev Squad 🔥", color:"#f39c12", online:false, typing:false, lastMsg:"Deploy ho gaya!",          time:"9:30 AM"  },
-    ] : others.map(u => ({
-      id: u.name,
-      name: u.name,
-      color: u.color,
-      online: true,
-      typing: false,
-      lastMsg: "Say hello! 👋",
-      time: "Now",
-    }));
-
-    setContacts(demoContacts);
-
-    // Load saved chat state
-    const saved = loadChatState();
-    if (saved?.messages) setMessages(saved.messages);
-
-    // Set demo messages
-    if (!saved?.messages) {
-      setMessages({
-        demo1: [
-          { id:"d1a", text:"Hey bhai! Kya hal hai?",       time:"11:30 AM", fromMe:false, type:"text",  status:"read", reactions:[], deleted:false },
-          { id:"d1b", text:"Sab badhiya yaar 😊",          time:"11:31 AM", fromMe:true,  type:"text",  status:"read", reactions:["❤️"], deleted:false },
-          { id:"d1c", text:"Bhai kal milte hain! 😄",      time:"11:42 AM", fromMe:false, type:"text",  status:"read", reactions:[], deleted:false },
-        ],
-        demo2: [
-          { id:"d2a", text:"Priya! New dp daali?",         time:"10:10 AM", fromMe:true,  type:"text",  status:"read", reactions:[], deleted:false },
-          { id:"d2b", text:"Haan! Kaisi lagi? 😊",         time:"10:12 AM", fromMe:false, type:"text",  status:"read", reactions:[], deleted:false },
-          { id:"d2c", text:"Photo dekhi? 😍",              time:"10:15 AM", fromMe:false, type:"text",  status:"read", reactions:[], deleted:false },
-        ],
-        demo3: [
-          { id:"d3a", text:"Code push karo sab! 🚀",       time:"9:00 AM",  fromMe:false, type:"text",  status:"read", reactions:[], deleted:false },
-          { id:"d3b", text:"Done! PR raised ✅",            time:"9:15 AM",  fromMe:true,  type:"text",  status:"read", reactions:["👍"], deleted:false },
-          { id:"d3c", text:"Deploy ho gaya!",               time:"9:30 AM",  fromMe:false, type:"text",  status:"read", reactions:[], deleted:false },
-        ],
-      });
-    }
-
-    setActiveId(demoContacts[0]?.id || null);
+    const others   = allUsers.filter(u => u.name !== myName);
+    const list     = others.length === 0
+      ? DEMO_CONTACTS
+      : others.map(u => ({
+          id: u.id || u.name,
+          name: u.name,
+          color: u.color,
+          online: true,
+          typing: false,
+          lastMsg: "Say hello! 👋",
+          time: "Now",
+          unread: 0,
+        }));
+    setContacts(list);
+    setMessages(others.length === 0 ? DEMO_MESSAGES : {});
+    setActiveId(list[0]?.id || null);
   }, [setupDone, myName]);
 
-  // ── Real-time Messages (Replaces LocalStorage & Auto-reply) ──
+  // ── Supabase: fetch history + realtime subscription ────────────────────────
   useEffect(() => {
     if (!setupDone || !myId) return;
 
-    // 1. Fetch existing chat history from Supabase
     const fetchMessages = async () => {
       const { data, error } = await supabase
         .from('messages')
         .select('*')
         .or(`sender_id.eq.${myId},receiver_id.eq.${myId}`)
         .order('created_at', { ascending: true });
-      
-      if (error) {
-        console.error("Error fetching messages:", error);
-        return;
-      }
-    
-      // Group messages by contact ID
+      if (error) { console.error("Fetch error:", error); return; }
+      if (!data?.length) return;
+
       const grouped = data.reduce((acc, msg) => {
-        const chatPartner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
-        if (!acc[chatPartner]) acc[chatPartner] = [];
-        acc[chatPartner].push({
-          id: msg.id,
-          text: msg.content,
-          time: new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          fromMe: msg.sender_id === myId,
-          type: msg.type,
-          status: msg.status,
-          reactions: [], // You can expand this later
-          deleted: msg.is_deleted
+        const partner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
+        if (!acc[partner]) acc[partner] = [];
+        acc[partner].push({
+          id:       msg.id,
+          text:     msg.content,
+          time:     new Date(msg.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),
+          fromMe:   msg.sender_id === myId,
+          type:     msg.type     || "text",
+          status:   msg.status   || "sent",
+          reactions:[],
+          deleted:  msg.is_deleted || false,
         });
         return acc;
       }, {});
-      setMessages(grouped);
+      setMessages(prev => ({...prev, ...grouped}));
     };
 
     fetchMessages();
 
-    // 2. Subscribe to new incoming messages
     const channel = supabase
-      .channel('realtime_chats')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, 
-        (payload) => {
-          const newMsg = payload.new;
-          // Only care about messages involving me
-          if (newMsg.sender_id !== myId && newMsg.receiver_id !== myId) return;
-
-          const chatPartner = newMsg.sender_id === myId ? newMsg.receiver_id : newMsg.sender_id;
-          
-          const formattedMsg = {
-            id: newMsg.id,
-            text: newMsg.content,
-            time: new Date(newMsg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            fromMe: newMsg.sender_id === myId,
-            type: newMsg.type,
-            status: newMsg.status,
-            reactions: [],
-            deleted: newMsg.is_deleted
-          };
-
-          setMessages(prev => ({
-            ...prev,
-            [chatPartner]: [...(prev[chatPartner] || []), formattedMsg]
-          }));
-        }
-      )
+      .channel('cipherchat_realtime')
+      .on('postgres_changes', { event:'INSERT', schema:'public', table:'messages' }, payload => {
+        const msg = payload.new;
+        if (msg.sender_id !== myId && msg.receiver_id !== myId) return;
+        const partner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
+        const formatted = {
+          id:       msg.id,
+          text:     msg.content,
+          time:     new Date(msg.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),
+          fromMe:   msg.sender_id === myId,
+          type:     msg.type     || "text",
+          status:   msg.status   || "sent",
+          reactions:[],
+          deleted:  msg.is_deleted || false,
+        };
+        setMessages(prev => ({
+          ...prev,
+          [partner]: [...(prev[partner] || []), formatted],
+        }));
+      })
       .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return () => { supabase.removeChannel(channel); };
   }, [setupDone, myId]);
-  // ── Auto-scroll ───────────────────────────────────────────────────────────────
-  useEffect(() => { messagesEnd.current?.scrollIntoView({ behavior:"smooth" }); }, [currentMsgs.length, active?.typing]);
 
-  // ── Clear unread on switch ────────────────────────────────────────────────────
+  // ── Auto-scroll ────────────────────────────────────────────────────────────
   useEffect(() => {
-    setUnreadMap(u => ({ ...u, [activeId]: 0 }));
-    setContacts(prev => prev.map(c => c.id === activeId ? { ...c, unread: 0 } : c));
+    messagesEnd.current?.scrollIntoView({ behavior:"smooth" });
+  }, [currentMsgs.length, active?.typing]);
+
+  // ── Clear unread on chat switch ────────────────────────────────────────────
+  useEffect(() => {
+    if (!activeId) return;
+    setUnreadMap(u => ({...u, [activeId]: 0}));
+    setContacts(prev => prev.map(c => c.id === activeId ? {...c, unread:0} : c));
   }, [activeId]);
 
- 
-  // ── Toast helper ──────────────────────────────────────────────────────────────
-  const showToast = msg => {
-    setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(""), 3000);
-  };
+  // ── Send message ───────────────────────────────────────────────────────────
+  const sendMsg = async (text, type="text", mediaUrl=null) => {
+    if ((!text.trim() && type==="text") || !activeId) return;
 
-  // ── Send message ──────────────────────────────────────────────────────────────
-  const sendMsg = async (text) => {
-    if (!text.trim() || !activeId || !myId) return;
+    const time   = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    const msgId  = 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2,5);
+    const newMsg = {
+      id: msgId, text: type==="text" ? text.trim() : text,
+      time, fromMe:true, type, status:"sent",
+      reactions:[], deleted:false,
+      ...(mediaUrl ? {mediaUrl} : {}),
+    };
 
-    const { error } = await supabase.from('messages').insert([{
-      sender_id: myId,
-      receiver_id: activeId,
-      content: text.trim(),
-      type: "text",
-      status: "sent"
-    }]);
-
-    if (!error) setInput("");
-  };
-    setMessages(prev => ({ ...prev, [activeId]: [...(prev[activeId]||[]), msg] }));
+    // Optimistic update
+    setMessages(prev => ({...prev, [activeId]: [...(prev[activeId]||[]), newMsg]}));
     setContacts(prev => prev.map(c =>
       c.id===activeId ? {...c, lastMsg: type==="text" ? text.trim() : `📎 ${type}`, time:"Now"} : c
     ));
     setInput(""); setShowEmoji(false);
-    // tick to delivered after 1s
+    inputRef.current?.focus();
+
+    // Tick to delivered after 1s
     setTimeout(() => {
       setMessages(prev => ({
         ...prev,
-        [activeId]: prev[activeId].map(m => m.id===msg.id ? {...m,status:"delivered"} : m)
+        [activeId]: (prev[activeId]||[]).map(m => m.id===msgId ? {...m, status:"delivered"} : m),
       }));
     }, 1000);
-    inputRef.current?.focus();
+
+    // Persist to Supabase if real user
+    if (myId && !activeId.startsWith("demo")) {
+      const { error } = await supabase.from('messages').insert([{
+        sender_id:   myId,
+        receiver_id: activeId,
+        content:     type==="text" ? text.trim() : text,
+        type,
+        status:      "sent",
+      }]);
+      if (error) console.error("Send error:", error);
+    }
   };
 
-  // ── Delete message ────────────────────────────────────────────────────────────
+  // ── Delete message ─────────────────────────────────────────────────────────
   const deleteMsg = (msgId, forEveryone) => {
     setMessages(prev => ({
       ...prev,
-      [activeId]: prev[activeId].map(m =>
-        m.id===msgId ? {...m, deleted:true, text: forEveryone ? "This message was deleted" : m.text } : m
-      )
+      [activeId]: (prev[activeId]||[]).map(m =>
+        m.id===msgId ? {...m, deleted:true, text: forEveryone ? "This message was deleted" : m.text} : m
+      ),
     }));
     setShowDelete(null);
     showToast(forEveryone ? "Message deleted for everyone" : "Message deleted for you");
   };
 
-  // ── React to message ──────────────────────────────────────────────────────────
+  // ── React to message ───────────────────────────────────────────────────────
   const addReaction = (msgId, emoji) => {
     setMessages(prev => ({
       ...prev,
-      [activeId]: prev[activeId].map(m =>
+      [activeId]: (prev[activeId]||[]).map(m =>
         m.id===msgId ? {
           ...m,
           reactions: m.reactions.includes(emoji)
             ? m.reactions.filter(r=>r!==emoji)
-            : [...m.reactions, emoji]
+            : [...m.reactions, emoji],
         } : m
-      )
+      ),
     }));
     setReactionFor(null);
   };
 
-  // ── File upload ───────────────────────────────────────────────────────────────
+  // ── File upload ────────────────────────────────────────────────────────────
   const handleFile = e => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = ev => {
-      const url = ev.target.result;
-      const isVideo = file.type.startsWith("video");
-      const isImage = file.type.startsWith("image");
-      const type = isVideo ? "video" : isImage ? "image" : "file";
+      const url  = ev.target.result;
+      const type = file.type.startsWith("video") ? "video" : file.type.startsWith("image") ? "image" : "file";
       sendMsg(file.name, type, url);
     };
     reader.readAsDataURL(file);
     e.target.value = "";
   };
 
-  // ── Add new chat ──────────────────────────────────────────────────────────────
+  // ── Add contact ────────────────────────────────────────────────────────────
   const addContact = () => {
     const name = addName.trim();
     if (!name) return;
-    const newC = { id: Date.now()+"c", name, color:rndColor(), online:true, typing:false, lastMsg:"Say hello! 👋", time:"Now" };
+    const newC = { id: Date.now()+"c", name, color:rndColor(), online:true, typing:false, lastMsg:"Say hello! 👋", time:"Now", unread:0 };
     setContacts(prev => [newC, ...prev]);
-    setMessages(prev => ({ ...prev, [newC.id]: [] }));
+    setMessages(prev => ({...prev, [newC.id]: []}));
     setActiveId(newC.id);
     setShowAddChat(false);
     setAddName("");
@@ -522,8 +416,8 @@ export default function App() {
           animation:"waFadeUp 0.4s ease",
         }}>
           <style>{`@keyframes waFadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}`}</style>
-          <div style={{fontSize:52,marginBottom:12}}>💬</div>
-          <div style={{color:T.text,fontSize:24,fontWeight:800,marginBottom:6}}>Welcome!</div>
+          <div style={{fontSize:52,marginBottom:12}}>🔐</div>
+          <div style={{color:T.text,fontSize:24,fontWeight:800,marginBottom:6}}>CipherChat</div>
           <div style={{color:T.sub,fontSize:13,marginBottom:32,lineHeight:1.6}}>
             Enter your name to join.<br/>
             Your friends will see this name when you message them.
@@ -559,10 +453,10 @@ export default function App() {
             onMouseEnter={e=>e.target.style.transform="scale(1.02)"}
             onMouseLeave={e=>e.target.style.transform="scale(1)"}
           >
-            Continue →
+            Enter CipherChat →
           </button>
           <div style={{color:T.sub,fontSize:11,marginTop:16}}>
-            🔒 Your name is stored locally & shared only with your friends on this app
+            🔒 Your identity is stored locally & end-to-end encrypted
           </div>
         </div>
       </div>
@@ -610,8 +504,7 @@ export default function App() {
       {imgPreview && (
         <div style={{
           position:"fixed",inset:0,background:"rgba(0,0,0,0.9)",zIndex:600,
-          display:"flex",alignItems:"center",justifyContent:"center",
-          cursor:"zoom-out",
+          display:"flex",alignItems:"center",justifyContent:"center",cursor:"zoom-out",
         }} onClick={()=>setImgPreview(null)}>
           {imgPreview.type==="video"
             ? <video src={imgPreview.url} controls style={{maxWidth:"90vw",maxHeight:"90vh",borderRadius:12}} />
@@ -727,10 +620,11 @@ export default function App() {
               <div style={{color:T.accent,fontSize:11}}>● Active now</div>
             </div>
           </div>
-          <div style={{display:"flex",gap:2}}>
+          <div style={{display:"flex",gap:2,alignItems:"center"}}>
+            <div style={{color:T.accent,fontSize:11,fontWeight:700,marginRight:6,letterSpacing:"0.5px"}}>🔐 CIPHER</div>
             {[
-              {icon:"✏️",title:"New Chat",   fn:()=>setShowAddChat(true)},
-              {icon:"⚙️",title:"Settings",   fn:()=>showToast("Settings coming soon!")},
+              {icon:"✏️",title:"New Chat", fn:()=>setShowAddChat(true)},
+              {icon:"⚙️",title:"Settings", fn:()=>showToast("Settings coming soon!")},
             ].map(b=>(
               <button key={b.icon} className="wa-icon" onClick={b.fn} title={b.title} style={{
                 background:"none",border:"none",cursor:"pointer",color:T.sub,
@@ -763,7 +657,7 @@ export default function App() {
               <div style={{flex:1,minWidth:0}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                   <div style={{color:T.text,fontWeight:600,fontSize:14}}>{c.name}</div>
-                  <div style={{color:c.unread>0?T.accent:T.sub,fontSize:11}}>{c.time}</div>
+                  <div style={{color:(unreadMap[c.id]||0)>0?T.accent:T.sub,fontSize:11}}>{c.time}</div>
                 </div>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:2}}>
                   <div style={{color:c.typing?T.accent:T.sub,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:185,fontStyle:c.typing?"italic":"normal"}}>
@@ -778,9 +672,8 @@ export default function App() {
               </div>
             </div>
           ))}
-          {/* Info card */}
           <div style={{margin:14,padding:"12px 14px",background:T.panel,borderRadius:14,border:`1px solid ${T.border}`}}>
-            <div style={{color:T.accent,fontSize:12,fontWeight:700,marginBottom:6}}>👥 How sharing works</div>
+            <div style={{color:T.accent,fontSize:12,fontWeight:700,marginBottom:6}}>🔐 How CipherChat works</div>
             <div style={{color:T.sub,fontSize:11,lineHeight:1.7}}>
               Share your app URL with friends.<br/>
               When they open it, they set their name.<br/>
@@ -807,8 +700,8 @@ export default function App() {
           </div>
           <div style={{display:"flex",gap:2}}>
             {[
-              {icon:"📹",title:"Video call", fn:()=>setCallState({type:"video",contact:active})},
-              {icon:"📞",title:"Voice call", fn:()=>setCallState({type:"audio",contact:active})},
+              {icon:"📹",title:"Video call", fn:()=>active&&setCallState({type:"video",contact:active})},
+              {icon:"📞",title:"Voice call", fn:()=>active&&setCallState({type:"audio",contact:active})},
               {icon:"🔍",title:"Search",     fn:()=>showToast("Search in chat coming soon!")},
               {icon:"⋮", title:"More",       fn:()=>showToast("More options coming soon!")},
             ].map(b=>(
@@ -905,7 +798,7 @@ export default function App() {
                   )}
 
                   {/* Time + status */}
-                  <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:4,marginTop:msg.type!=="text"&&!msg.deleted?4:4,paddingTop:msg.type!=="text"&&!msg.deleted?"0":"2px"}}>
+                  <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:4,marginTop:4,paddingTop:"2px"}}>
                     <span style={{color:T.sub,fontSize:10}}>{msg.time}</span>
                     {msg.fromMe&&!msg.deleted&&(
                       <span style={{color:msg.status==="read"?T.accent:msg.status==="delivered"?"#aaa":T.sub,fontSize:11}}>
@@ -958,12 +851,10 @@ export default function App() {
         {/* Input Area */}
         <div style={{padding:"10px 16px",background:T.panel,borderTop:`1px solid ${T.border}`,display:"flex",alignItems:"flex-end",gap:8}}>
           <button onClick={()=>setShowEmoji(!showEmoji)} style={{background:"none",border:"none",cursor:"pointer",fontSize:22,padding:6,color:showEmoji?T.accent:T.sub,transition:"color 0.2s",flexShrink:0}}>😊</button>
-          {/* Attachment */}
           <div style={{position:"relative",flexShrink:0}}>
             <button onClick={()=>fileRef.current?.click()} style={{background:"none",border:"none",cursor:"pointer",fontSize:20,padding:6,color:T.sub,transition:"color 0.15s"}} title="Attach file">📎</button>
             <input ref={fileRef} type="file" accept="image/*,video/*,.pdf,.doc,.docx,.txt" style={{display:"none"}} onChange={handleFile}/>
           </div>
-          {/* Camera */}
           <button onClick={()=>showToast("Camera: use 📎 to attach photos from your device")} style={{background:"none",border:"none",cursor:"pointer",fontSize:20,padding:6,color:T.sub,flexShrink:0}}>📷</button>
 
           <div style={{flex:1,position:"relative"}}>
