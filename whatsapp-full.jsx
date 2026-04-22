@@ -1,5 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { createClient } from '@supabase/supabase-js';
 
+// 1. Corrected Variables (Added quotes and const)
+const SUPABASE_URL = "https://vbceemnhkvonohpvudcv.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_G7rpflSg9W_DYMwKY9emFg_DRAxQqH-";
+
+// 2. Initialize Client
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // ─── THEME ────────────────────────────────────────────────────────────────────
 const T = {
   bg:        "#0b0f14",
@@ -130,7 +137,90 @@ function CallScreen({ contact, type, onEnd }) {
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
 export default function App() {
+  const [setupDone, setSetupDone] = useState(false);
+  const [myId, setMyId] = useState(null); 
+  const [myName, setMyName] = useState("");
+  const [myColor, setMyColor] = useState(rndColor());
+  const [messages, setMessages] = useState({});
+  const [contacts, setContacts] = useState(INITIAL_CONTACTS);
+  const [activeId, setActiveId] = useState(null);
+  const [input, setInput] = useState("");
 
+  // ── 1. The Setup Trigger ──
+  const handleStart = (nameInput) => {
+    if (!nameInput.trim()) return;
+    
+    // Generate a unique ID for this session
+    const newId = 'user_' + Math.random().toString(36).substr(2, 9);
+    
+    setMyId(newId);
+    setMyName(nameInput);
+    setSetupDone(true);
+  };
+
+  // ── 2. The Supabase Real-time Listener ──
+  useEffect(() => {
+    if (!setupDone || !myId) return;
+
+    // Fetch initial history
+    const fetchHistory = async () => {
+      const { data } = await supabase
+        .from('messages')
+        .select('*')
+        .or(`sender_id.eq.${myId},receiver_id.eq.${myId}`)
+        .order('created_at', { ascending: true });
+      
+      if (data) {
+        const grouped = data.reduce((acc, msg) => {
+          const chatPartner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
+          if (!acc[chatPartner]) acc[chatPartner] = [];
+          acc[chatPartner].push({
+            id: msg.id,
+            text: msg.content,
+            time: new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            fromMe: msg.sender_id === myId,
+            type: msg.type,
+            status: msg.status
+          });
+          return acc;
+        }, {});
+        setMessages(grouped);
+      }
+    };
+
+    fetchHistory();
+
+    // Subscribe to new messages
+    const channel = supabase
+      .channel('db-messages')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, 
+        (payload) => {
+          const msg = payload.new;
+          if (msg.sender_id !== myId && msg.receiver_id !== myId) return;
+
+          const chatPartner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
+          const formatted = {
+            id: msg.id,
+            text: msg.content,
+            time: new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            fromMe: msg.sender_id === myId,
+            type: msg.type,
+            status: msg.status
+          };
+
+          setMessages(prev => ({
+            ...prev,
+            [chatPartner]: [...(prev[chatPartner] || []), formatted]
+          }));
+        }
+      )
+      .subscribe();
+
+    return () => supabase.removeChannel(channel);
+  }, [setupDone, myId]);
+
+  // ... (rest of your component)
+}
   // Identity setup
   const savedId = loadIdentity();
   const [myName,  setMyName]  = useState(savedId?.name  || "");
@@ -241,11 +331,78 @@ export default function App() {
     setActiveId(demoContacts[0]?.id || null);
   }, [setupDone, myName]);
 
-  // ── Persist messages ─────────────────────────────────────────────────────────
+  // ── Real-time Messages (Replaces LocalStorage & Auto-reply) ──
   useEffect(() => {
-    if (Object.keys(messages).length > 0) saveChatState({ messages });
-  }, [messages]);
+    if (!setupDone || !myId) return;
 
+    // 1. Fetch existing chat history from Supabase
+    const fetchMessages = async () => {
+      const { data, error } = await supabase
+        .from('messages')
+        .select('*')
+        .or(`sender_id.eq.${myId},receiver_id.eq.${myId}`)
+        .order('created_at', { ascending: true });
+      
+      if (error) {
+        console.error("Error fetching messages:", error);
+        return;
+      }
+    
+      // Group messages by contact ID
+      const grouped = data.reduce((acc, msg) => {
+        const chatPartner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
+        if (!acc[chatPartner]) acc[chatPartner] = [];
+        acc[chatPartner].push({
+          id: msg.id,
+          text: msg.content,
+          time: new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          fromMe: msg.sender_id === myId,
+          type: msg.type,
+          status: msg.status,
+          reactions: [], // You can expand this later
+          deleted: msg.is_deleted
+        });
+        return acc;
+      }, {});
+      setMessages(grouped);
+    };
+
+    fetchMessages();
+
+    // 2. Subscribe to new incoming messages
+    const channel = supabase
+      .channel('realtime_chats')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, 
+        (payload) => {
+          const newMsg = payload.new;
+          // Only care about messages involving me
+          if (newMsg.sender_id !== myId && newMsg.receiver_id !== myId) return;
+
+          const chatPartner = newMsg.sender_id === myId ? newMsg.receiver_id : newMsg.sender_id;
+          
+          const formattedMsg = {
+            id: newMsg.id,
+            text: newMsg.content,
+            time: new Date(newMsg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            fromMe: newMsg.sender_id === myId,
+            type: newMsg.type,
+            status: newMsg.status,
+            reactions: [],
+            deleted: newMsg.is_deleted
+          };
+
+          setMessages(prev => ({
+            ...prev,
+            [chatPartner]: [...(prev[chatPartner] || []), formattedMsg]
+          }));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [setupDone, myId]);
   // ── Auto-scroll ───────────────────────────────────────────────────────────────
   useEffect(() => { messagesEnd.current?.scrollIntoView({ behavior:"smooth" }); }, [currentMsgs.length, active?.typing]);
 
@@ -255,28 +412,7 @@ export default function App() {
     setContacts(prev => prev.map(c => c.id === activeId ? { ...c, unread: 0 } : c));
   }, [activeId]);
 
-  // ── Auto-reply simulation ─────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!activeId) return;
-    const msgs = messages[activeId] || [];
-    if (!msgs.length) return;
-    const last = msgs[msgs.length-1];
-    if (!last.fromMe || last.deleted) return;
-
-    const t1 = setTimeout(() => {
-      setContacts(prev => prev.map(c => c.id===activeId ? {...c,typing:true} : c));
-      const t2 = setTimeout(() => {
-        const reply = AUTO_REPLIES[Math.floor(Math.random()*AUTO_REPLIES.length)];
-        const newMsg = { id:Date.now()+"r", text:reply, time:timeStr(), fromMe:false, type:"text", status:"read", reactions:[], deleted:false };
-        setMessages(prev => ({ ...prev, [activeId]: [...(prev[activeId]||[]), newMsg] }));
-        setContacts(prev => prev.map(c => c.id===activeId ? {...c,typing:false,lastMsg:reply,time:"Now"} : c));
-        // unread if not active
-      }, 1600);
-      return () => clearTimeout(t2);
-    }, 900);
-    return () => clearTimeout(t1);
-  }, [messages[activeId]?.length]);
-
+ 
   // ── Toast helper ──────────────────────────────────────────────────────────────
   const showToast = msg => {
     setStatusMsg(msg);
@@ -284,13 +420,19 @@ export default function App() {
   };
 
   // ── Send message ──────────────────────────────────────────────────────────────
-  const sendMsg = (text, type="text", mediaUrl=null) => {
-    if (!text.trim() && !mediaUrl) return;
-    const msg = {
-      id: Date.now()+"m", text: text.trim(),
-      time: timeStr(), fromMe:true, type, mediaUrl,
-      status:"sent", reactions:[], deleted:false,
-    };
+  const sendMsg = async (text) => {
+    if (!text.trim() || !activeId || !myId) return;
+
+    const { error } = await supabase.from('messages').insert([{
+      sender_id: myId,
+      receiver_id: activeId,
+      content: text.trim(),
+      type: "text",
+      status: "sent"
+    }]);
+
+    if (!error) setInput("");
+  };
     setMessages(prev => ({ ...prev, [activeId]: [...(prev[activeId]||[]), msg] }));
     setContacts(prev => prev.map(c =>
       c.id===activeId ? {...c, lastMsg: type==="text" ? text.trim() : `📎 ${type}`, time:"Now"} : c
