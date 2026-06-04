@@ -1,892 +1,900 @@
-import { useState, useEffect, useRef } from "react";
-import { createClient } from '@supabase/supabase-js';
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Final Crossing</title>
 
-// ─── SUPABASE ─────────────────────────────────────────────────────────────────
-const SUPABASE_URL     = "https://vbceemnhkvonohpvudcv.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_G7rpflSg9W_DYMwKY9emFg_DRAxQqH-";
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Cinzel:wght@300;400&display=swap" rel="stylesheet" />
 
-// ─── THEME ────────────────────────────────────────────────────────────────────
-const T = {
-  bg:       "#0b0f14",
-  sidebar:  "#0e1318",
-  panel:    "#131a22",
-  panelHov: "#1a2330",
-  me:       "#1a6b3c",
-  them:     "#1c2738",
-  accent:   "#25d366",
-  accent2:  "#128c7e",
-  red:      "#e74c3c",
-  yellow:   "#f1c40f",
-  text:     "#e8edf3",
-  sub:      "#8b95a1",
-  border:   "#1e2d3d",
-  glass:    "rgba(19,26,34,0.92)",
-  online:   "#25d366",
-};
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
 
-// ─── HELPERS ──────────────────────────────────────────────────────────────────
-const rndColor  = () => ["#e74c3c","#9b59b6","#f39c12","#1abc9c","#3498db","#e91e63","#e67e22","#16a085"][Math.floor(Math.random()*8)];
-const initials  = n  => (n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
-const EMOJIS    = ["😂","❤️","👍","🔥","😭","🙏","😍","😊","🎉","💯","😅","🤣","✨","😎","🥺","😢","💀","🤔","😤","😩","👀","🫶","💪","🙌","😱","🤩","😴","🥳","😡","👏","🫡","🤝","✅","🚀","💥","🌟","🎯","🏆","👋","❓"];
+  <!-- GSAP + ScrollTrigger -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 
-// ─── LOCAL STORAGE ────────────────────────────────────────────────────────────
-const IDENTITY_KEY = "cipherchat_identity";
-const saveIdentity = (name, color, id) => { try { localStorage.setItem(IDENTITY_KEY, JSON.stringify({name, color, id})); } catch{} };
-const loadIdentity = () => { try { const d = localStorage.getItem(IDENTITY_KEY); return d ? JSON.parse(d) : null; } catch { return null; } };
+  <!-- Howler.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js"></script>
 
-const USERS_KEY = "cipherchat_users";
-const saveUsers = u => { try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch{} };
-const loadUsers = () => { try { const d = localStorage.getItem(USERS_KEY); return d ? JSON.parse(d) : []; } catch { return []; } };
-
-// ─── DEMO DATA ────────────────────────────────────────────────────────────────
-const DEMO_CONTACTS = [
-  { id:"demo1", name:"Rahul Sharma", color:"#e74c3c", online:true,  typing:false, lastMsg:"Bhai kal milte hain! 😄", time:"11:42 AM", unread:0 },
-  { id:"demo2", name:"Priya Singh",  color:"#9b59b6", online:true,  typing:false, lastMsg:"Photo dekhi? 😍",         time:"10:15 AM", unread:2 },
-  { id:"demo3", name:"Dev Squad 🔥", color:"#f39c12", online:false, typing:false, lastMsg:"Deploy ho gaya!",          time:"9:30 AM",  unread:0 },
-];
-const DEMO_MESSAGES = {
-  demo1: [
-    { id:"d1a", text:"Hey bhai! Kya hal hai?",  time:"11:30 AM", fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
-    { id:"d1b", text:"Sab badhiya yaar 😊",     time:"11:31 AM", fromMe:true,  type:"text", status:"read", reactions:["❤️"], deleted:false },
-    { id:"d1c", text:"Bhai kal milte hain! 😄", time:"11:42 AM", fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
-  ],
-  demo2: [
-    { id:"d2a", text:"Priya! New dp daali?",    time:"10:10 AM", fromMe:true,  type:"text", status:"read", reactions:[], deleted:false },
-    { id:"d2b", text:"Haan! Kaisi lagi? 😊",    time:"10:12 AM", fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
-    { id:"d2c", text:"Photo dekhi? 😍",          time:"10:15 AM", fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
-  ],
-  demo3: [
-    { id:"d3a", text:"Code push karo sab! 🚀",  time:"9:00 AM",  fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
-    { id:"d3b", text:"Done! PR raised ✅",        time:"9:15 AM",  fromMe:true,  type:"text", status:"read", reactions:["👍"], deleted:false },
-    { id:"d3c", text:"Deploy ho gaya!",           time:"9:30 AM",  fromMe:false, type:"text", status:"read", reactions:[], deleted:false },
-  ],
-};
-
-// ─── SUB-COMPONENTS ───────────────────────────────────────────────────────────
-function Avatar({ name, color, size=42, online=false }) {
-  return (
-    <div style={{position:"relative",flexShrink:0}}>
-      <div style={{
-        width:size, height:size, borderRadius:"50%",
-        background:`linear-gradient(135deg,${color},${color}88)`,
-        display:"flex", alignItems:"center", justifyContent:"center",
-        fontSize:size*0.35, fontWeight:700, color:"#fff",
-        fontFamily:"'Plus Jakarta Sans',sans-serif",
-        boxShadow:`0 0 0 2px ${color}44, 0 2px 8px rgba(0,0,0,0.4)`,
-        userSelect:"none",
-      }}>{initials(name)}</div>
-      {online && <div style={{
-        position:"absolute", bottom:1, right:1,
-        width:size*0.27, height:size*0.27, borderRadius:"50%",
-        background:T.online, border:`2px solid ${T.sidebar}`,
-      }}/>}
-    </div>
-  );
-}
-
-function TypingBubble() {
-  return (
-    <div style={{display:"flex",gap:5,padding:"12px 16px",alignItems:"center"}}>
-      {[0,1,2].map(i=>(
-        <div key={i} style={{
-          width:7,height:7,borderRadius:"50%",background:T.accent,
-          animation:`waBounce 1.2s ease ${i*0.2}s infinite`,
-        }}/>
-      ))}
-    </div>
-  );
-}
-
-function CallScreen({ contact, type, onEnd }) {
-  const [sec, setSec] = useState(0);
-  useEffect(()=>{ const t=setInterval(()=>setSec(s=>s+1),1000); return ()=>clearInterval(t); },[]);
-  const fmt = s => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
-  return (
-    <div style={{
-      position:"fixed",inset:0,zIndex:500,
-      background:`radial-gradient(ellipse at center, #0d2818 0%, #050b0e 100%)`,
-      display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:24,
-    }}>
-      {type==="video" && (
-        <div style={{position:"absolute",inset:0,background:"#0a1a0f",display:"flex",alignItems:"center",justifyContent:"center",opacity:0.6}}>
-          <div style={{color:T.sub,fontSize:18}}>📷 Camera preview would show here</div>
-        </div>
-      )}
-      <div style={{position:"relative",zIndex:1,textAlign:"center"}}>
-        <Avatar name={contact?.name||"?"} color={contact?.color||"#25d366"} size={90} online />
-        <div style={{color:T.text,fontSize:24,fontWeight:700,marginTop:20}}>{contact?.name}</div>
-        <div style={{color:T.accent,fontSize:14,marginTop:6}}>{type==="video"?"Video Call":"Voice Call"} • {fmt(sec)}</div>
-      </div>
-      <div style={{display:"flex",gap:28,zIndex:1,marginTop:20}}>
-        {[
-          {icon:"🎤",label:"Mute"},
-          {icon:"🔊",label:"Speaker"},
-          ...(type==="video"?[{icon:"📷",label:"Cam"}]:[]),
-        ].map(b=>(
-          <div key={b.label} style={{textAlign:"center"}}>
-            <button style={{
-              width:58,height:58,borderRadius:"50%",
-              background:"rgba(255,255,255,0.12)",border:"none",cursor:"pointer",
-              fontSize:22,color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",
-            }}>{b.icon}</button>
-            <div style={{color:T.sub,fontSize:11,marginTop:6}}>{b.label}</div>
-          </div>
-        ))}
-        <div style={{textAlign:"center"}}>
-          <button onClick={onEnd} style={{
-            width:58,height:58,borderRadius:"50%",
-            background:T.red,border:"none",cursor:"pointer",
-            fontSize:22,color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",
-            boxShadow:`0 4px 20px rgba(231,76,60,0.6)`,
-          }}>📵</button>
-          <div style={{color:T.sub,fontSize:11,marginTop:6}}>End</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── MAIN APP ─────────────────────────────────────────────────────────────────
-export default function App() {
-  // ── Identity (persisted) ───────────────────────────────────────────────────
-  const savedId = loadIdentity();
-  const [myId,       setMyId]       = useState(savedId?.id    || null);
-  const [myName,     setMyName]     = useState(savedId?.name  || "");
-  const [myColor,    setMyColor]    = useState(savedId?.color || rndColor());
-  const [nameInput,  setNameInput]  = useState("");
-  const [setupDone,  setSetupDone]  = useState(!!savedId?.name);
-
-  // ── Contacts & messages ────────────────────────────────────────────────────
-  const [contacts,  setContacts]  = useState([]);
-  const [messages,  setMessages]  = useState({});
-  const [activeId,  setActiveId]  = useState(null);
-  const [input,     setInput]     = useState("");
-  const [search,    setSearch]    = useState("");
-
-  // ── UI state ───────────────────────────────────────────────────────────────
-  const [showEmoji,   setShowEmoji]   = useState(false);
-  const [reactionFor, setReactionFor] = useState(null);
-  const [callState,   setCallState]   = useState(null);
-  const [showDelete,  setShowDelete]  = useState(null);
-  const [imgPreview,  setImgPreview]  = useState(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [showProfile, setShowProfile] = useState(false);
-  const [showAddChat, setShowAddChat] = useState(false);
-  const [addName,     setAddName]     = useState("");
-  const [unreadMap,   setUnreadMap]   = useState({});
-  const [statusMsg,   setStatusMsg]   = useState("");
-
-  const messagesEnd = useRef(null);
-  const inputRef    = useRef(null);
-  const fileRef     = useRef(null);
-
-  const active      = contacts.find(c => c.id === activeId);
-  const currentMsgs = messages[activeId] || [];
-  const filtered    = contacts.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
-
-  // ── Toast ──────────────────────────────────────────────────────────────────
-  const showToast = msg => {
-    setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(""), 3000);
-  };
-
-  // ── Setup: register user ───────────────────────────────────────────────────
-  const completeSetup = () => {
-    const name = nameInput.trim();
-    if (!name) return;
-    const color = rndColor();
-    const id    = 'user_' + Math.random().toString(36).substr(2, 9);
-    setMyName(name);
-    setMyColor(color);
-    setMyId(id);
-    saveIdentity(name, color, id);
-    const users = loadUsers();
-    if (!users.find(u => u.name === name)) {
-      saveUsers([...users, { name, color, id, joinedAt: Date.now() }]);
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Cormorant Garamond', 'serif'],
+            garamond: ['EB Garamond', 'serif'],
+            cinzel: ['Cinzel', 'serif'],
+          },
+        }
+      }
     }
-    setSetupDone(true);
-    showToast(`Welcome to CipherChat, ${name}! 👋`);
-  };
+  </script>
 
-  // ── On setup complete → build contact list ─────────────────────────────────
-  useEffect(() => {
-    if (!setupDone || !myName) return;
-    const allUsers = loadUsers();
-    const others   = allUsers.filter(u => u.name !== myName);
-    const list     = others.length === 0
-      ? DEMO_CONTACTS
-      : others.map(u => ({
-          id: u.id || u.name,
-          name: u.name,
-          color: u.color,
-          online: true,
-          typing: false,
-          lastMsg: "Say hello! 👋",
-          time: "Now",
-          unread: 0,
-        }));
-    setContacts(list);
-    setMessages(others.length === 0 ? DEMO_MESSAGES : {});
-    setActiveId(list[0]?.id || null);
-  }, [setupDone, myName]);
+  <style>
+    :root {
+      --gold: #c9a84c;
+      --gold-light: #e8c97a;
+      --warm: #f0e0c0;
+      --charcoal: #0e0e0e;
+      --dark: #080808;
+    }
 
-  // ── Supabase: fetch history + realtime subscription ────────────────────────
-  useEffect(() => {
-    if (!setupDone || !myId) return;
+    * { margin: 0; padding: 0; box-sizing: border-box; }
 
-    const fetchMessages = async () => {
-      const { data, error } = await supabase
-        .from('messages')
-        .select('*')
-        .or(`sender_id.eq.${myId},receiver_id.eq.${myId}`)
-        .order('created_at', { ascending: true });
-      if (error) { console.error("Fetch error:", error); return; }
-      if (!data?.length) return;
+    html { scroll-behavior: auto; }
 
-      const grouped = data.reduce((acc, msg) => {
-        const partner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
-        if (!acc[partner]) acc[partner] = [];
-        acc[partner].push({
-          id:       msg.id,
-          text:     msg.content,
-          time:     new Date(msg.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),
-          fromMe:   msg.sender_id === myId,
-          type:     msg.type     || "text",
-          status:   msg.status   || "sent",
-          reactions:[],
-          deleted:  msg.is_deleted || false,
+    body {
+      background: var(--dark);
+      color: #e8e2d9;
+      font-family: 'Cormorant Garamond', serif;
+      overflow-x: hidden;
+      cursor: default;
+    }
+
+    /* ─── LOADER ─── */
+    #loader {
+      position: fixed; inset: 0; z-index: 9999;
+      background: #000;
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column;
+      transition: opacity 1.5s ease;
+    }
+    #loader .loader-text {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(0.7rem, 2vw, 1rem);
+      letter-spacing: 0.5em;
+      color: #555;
+      animation: loaderPulse 2s ease-in-out infinite;
+    }
+    @keyframes loaderPulse { 0%,100%{opacity:.3} 50%{opacity:.9} }
+
+    /* ─── AUDIO BUTTON ─── */
+    #audioBtn {
+      position: fixed; bottom: 2rem; right: 2rem; z-index: 1000;
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 1px solid rgba(201,168,76,0.4);
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(8px);
+      color: var(--gold);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0;
+      transition: opacity 0.5s, border-color 0.3s, transform 0.2s;
+    }
+    #audioBtn:hover { border-color: var(--gold); transform: scale(1.1); }
+    #audioBtn.visible { opacity: 1; }
+
+    /* ─── SCROLL PROGRESS ─── */
+    #progress {
+      position: fixed; top: 0; left: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      width: 0%; z-index: 999;
+      transition: width 0.1s linear;
+    }
+
+    /* ─── GENERAL SECTIONS ─── */
+    section { position: relative; }
+
+    /* ─── EYE SPLIT INTRO ─── */
+    #eye-container {
+      position: fixed; inset: 0; z-index: 100;
+      pointer-events: none;
+    }
+    #eye-top, #eye-bottom {
+      position: absolute; left: 0; right: 0; height: 50%;
+      background: #000;
+      transition: none;
+    }
+    #eye-top { top: 0; transform-origin: top; }
+    #eye-bottom { bottom: 0; transform-origin: bottom; }
+
+    /* ─── PARTICLES CANVAS ─── */
+    #particleCanvas {
+      position: fixed; inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0;
+    }
+
+    /* ─── PULSE LIGHT ─── */
+    #pulseLight {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 40px 20px rgba(255,255,255,0.05), 0 0 100px 50px rgba(255,255,255,0.03);
+      z-index: 11;
+      opacity: 0;
+      animation: pulse 4s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 40px 20px rgba(255,255,255,0.04), 0 0 100px 50px rgba(255,255,255,0.02); }
+      50% { box-shadow: 0 0 80px 40px rgba(255,255,255,0.08), 0 0 200px 100px rgba(255,255,255,0.04); }
+    }
+
+    /* ─── SCENE BACKGROUNDS ─── */
+    #scene-warm-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse at 60% 40%, rgba(201,168,76,0.12) 0%, transparent 60%),
+                  radial-gradient(ellipse at 20% 80%, rgba(180,100,40,0.08) 0%, transparent 50%),
+                  #0e0c0a;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #scene-final-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse at 50% 30%, rgba(201,168,76,0.06) 0%, transparent 70%), #070507;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ─── SECTION STYLES ─── */
+    .act {
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; z-index: 20;
+    }
+
+    .act-inner {
+      max-width: 700px;
+      padding: 4rem 2rem;
+      text-align: center;
+    }
+
+    .act-label {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(0.55rem, 1.5vw, 0.7rem);
+      letter-spacing: 0.4em;
+      color: var(--gold);
+      opacity: 0.7;
+      text-transform: uppercase;
+      margin-bottom: 2.5rem;
+      display: block;
+    }
+
+    .act-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.6rem, 5vw, 3rem);
+      font-weight: 300;
+      letter-spacing: 0.15em;
+      line-height: 1.3;
+      color: #f0ece6;
+      margin-bottom: 2rem;
+    }
+
+    .act-body {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+      font-weight: 300;
+      line-height: 2;
+      letter-spacing: 0.04em;
+      color: #c8c0b4;
+    }
+
+    .act-body em {
+      font-style: italic;
+      color: #e0d8cc;
+    }
+
+    .divider {
+      width: 1px;
+      height: 60px;
+      background: linear-gradient(to bottom, transparent, var(--gold), transparent);
+      margin: 2.5rem auto;
+      opacity: 0.5;
+    }
+
+    /* ─── EULER FORMULA ─── */
+    .euler-block {
+      margin: 3rem auto;
+      padding: 2rem;
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 2px;
+      background: rgba(201,168,76,0.03);
+      position: relative;
+    }
+    .euler-block::before, .euler-block::after {
+      content: '';
+      position: absolute;
+      width: 12px; height: 12px;
+      border-color: var(--gold);
+      border-style: solid;
+      opacity: 0.5;
+    }
+    .euler-block::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
+    .euler-block::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
+
+    .euler-formula {
+      font-family: 'EB Garamond', serif;
+      font-size: clamp(1.8rem, 5vw, 2.8rem);
+      color: var(--gold-light);
+      letter-spacing: 0.08em;
+      margin-bottom: 1rem;
+    }
+    .euler-caption {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(0.85rem, 2vw, 1rem);
+      font-style: italic;
+      color: rgba(201,168,76,0.6);
+      letter-spacing: 0.1em;
+    }
+
+    /* ─── PHOTO SECTION ─── */
+    #photo-section {
+      min-height: 200vh;
+      position: relative; z-index: 20;
+    }
+    #photo-sticky {
+      position: sticky; top: 0;
+      height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    #photo-frame {
+      position: relative;
+      width: min(85vw, 600px);
+      aspect-ratio: 4/3;
+    }
+    #photo-bg-blur {
+      position: absolute; inset: -20px;
+      background: radial-gradient(ellipse at center, rgba(201,168,76,0.15), transparent 70%);
+      filter: blur(40px);
+      opacity: 0;
+    }
+    #main-photo {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      filter: blur(40px) brightness(0.4);
+      transform: scale(1.08);
+      border: 1px solid rgba(201,168,76,0.15);
+    }
+    #photo-overlay-text {
+      position: absolute;
+      bottom: -5rem; left: 50%; transform: translateX(-50%);
+      width: 120%;
+      text-align: center;
+      opacity: 0;
+    }
+
+    /* ─── FINAL OUTRO ─── */
+    #outro {
+      min-height: 100vh;
+      position: relative; z-index: 20;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #outro-inner {
+      max-width: 640px; padding: 4rem 2rem; text-align: center;
+      opacity: 0;
+    }
+    .final-quote {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(1.1rem, 3vw, 1.5rem);
+      font-style: italic;
+      line-height: 2.2;
+      letter-spacing: 0.05em;
+      color: #d8d0c6;
+    }
+    .final-name {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(0.6rem, 1.5vw, 0.75rem);
+      letter-spacing: 0.5em;
+      color: var(--gold);
+      opacity: 0.6;
+      margin-top: 2.5rem;
+    }
+
+    /* ─── BLACK VOID ENDING ─── */
+    #void {
+      min-height: 100vh;
+      position: relative; z-index: 20;
+      background: #000;
+    }
+
+    /* ─── SCROLL HINT ─── */
+    #scroll-hint {
+      position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+      z-index: 50; text-align: center; opacity: 0;
+      pointer-events: none;
+      transition: opacity 1s;
+    }
+    #scroll-hint span {
+      display: block;
+      font-family: 'Cinzel', serif;
+      font-size: 0.55rem;
+      letter-spacing: 0.5em;
+      color: rgba(201,168,76,0.5);
+      margin-bottom: 0.5rem;
+    }
+    #scroll-hint .arrow {
+      width: 1px; height: 40px;
+      background: linear-gradient(to bottom, rgba(201,168,76,0.5), transparent);
+      margin: 0 auto;
+      animation: arrowDrop 1.5s ease-in-out infinite;
+    }
+    @keyframes arrowDrop { 0%{transform:translateY(-5px);opacity:.3} 70%{opacity:.8} 100%{transform:translateY(5px);opacity:.3} }
+
+    /* ─── GRAIN OVERLAY ─── */
+    #grain {
+      position: fixed; inset: 0; z-index: 5;
+      pointer-events: none; opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+    }
+
+    /* ─── LARGE SPACER for scroll pacing ─── */
+    .scroll-spacer { height: 100vh; }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 640px) {
+      .act-body { line-height: 1.85; }
+      #photo-frame { width: 92vw; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Noise grain -->
+  <div id="grain"></div>
+
+  <!-- Scroll progress bar -->
+  <div id="progress"></div>
+
+  <!-- Loader -->
+  <div id="loader">
+    <div class="loader-text">PREPARING THE CROSSING</div>
+  </div>
+
+  <!-- Eye split overlay -->
+  <div id="eye-container">
+    <div id="eye-top"></div>
+    <div id="eye-bottom"></div>
+  </div>
+
+  <!-- Warm and Final background layers -->
+  <div id="scene-warm-bg"></div>
+  <div id="scene-final-bg"></div>
+
+  <!-- Particle canvas -->
+  <canvas id="particleCanvas"></canvas>
+
+  <!-- Pulse light -->
+  <div id="pulseLight"></div>
+
+  <!-- Audio button -->
+  <button id="audioBtn" title="Toggle music">♪</button>
+
+  <!-- Scroll hint -->
+  <div id="scroll-hint">
+    <span>SCROLL</span>
+    <div class="arrow"></div>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       ACT 0 — TITLE REVEAL (trigger eye open)
+  ════════════════════════════════════════ -->
+  <section id="act0" class="act scroll-spacer" style="min-height:100vh;">
+    <div class="act-inner">
+      <span class="act-label" id="title-label">A Cinematic Farewell</span>
+      <h1 class="act-title" id="main-title" style="font-size:clamp(2rem,7vw,4.5rem);opacity:0;">
+        The Final<br/>Crossing
+      </h1>
+      <div class="divider" id="title-divider" style="opacity:0;"></div>
+      <p class="act-body" id="title-sub" style="opacity:0; font-size:clamp(0.85rem,2vw,1rem); letter-spacing:0.2em; font-family:'Cinzel',serif; color:rgba(201,168,76,0.6); font-weight:300;">
+        FOR THE ONE WHO NEVER KNEW HOW BRIGHT SHE WAS
+      </p>
+    </div>
+  </section>
+
+  <!-- Spacer to pace the eye opening -->
+  <div class="scroll-spacer"></div>
+
+  <!-- ════════════════════════════════════════
+       ACT 1 — THE LOST SPARK
+  ════════════════════════════════════════ -->
+  <section id="act1" class="act" style="min-height:150vh;">
+    <div class="act-inner" id="act1-inner">
+      <span class="act-label">Act I &nbsp;·&nbsp; The Lost Spark</span>
+      <h2 class="act-title">There Was a World<br/>Full of Noise</h2>
+      <div class="divider"></div>
+      <p class="act-body">
+        In a world that moved too fast and spoke too loud, there existed a traveler — 
+        neither searching for purpose nor fleeing from one. He simply moved, 
+        as travelers do.
+      </p>
+      <br/><br/>
+      <p class="act-body">
+        And then, in the chaos of lecture halls and corridors and the relentless hum of 
+        college life — he saw her. A small, quiet child lost in the noise of the world. 
+        Not broken. Never broken. But <em>unreached</em>.
+      </p>
+      <br/><br/>
+      <p class="act-body">
+        She carried within her a spark the world had not yet learned to see. 
+        It pulsed faintly — stubborn, patient, waiting for someone 
+        with the eyes to find it.
+      </p>
+    </div>
+  </section>
+
+  <div style="height:50vh;"></div>
+
+  <!-- ════════════════════════════════════════
+       ACT 2 — THE GUIDANCE
+  ════════════════════════════════════════ -->
+  <section id="act2" class="act" style="min-height:180vh;">
+    <div class="act-inner" id="act2-inner">
+      <span class="act-label">Act II &nbsp;·&nbsp; The Guidance</span>
+      <h2 class="act-title">The Traveler<br/>Stepped In</h2>
+      <div class="divider"></div>
+      <p class="act-body">
+        He did not come to own her story. He did not come to be her destination. 
+        He came only to walk beside her — to hold a lantern where the road 
+        disappeared into shadow.
+      </p>
+      <br/><br/>
+      <p class="act-body">
+        Like a certain beloved figure who crossed a border simply to return a child 
+        to where she belonged — the traveler's only mission was this: 
+        <em>guide her safely through.</em> Reunite her with her own strength. 
+        Her true home. And then, quietly, let go.
+      </p>
+      <br/><br/>
+      <p class="act-body">
+        The bond that formed between them was never designed by logic. 
+        It grew in the margins — between shared silences and unspoken understanding, 
+        between the chaos of examinations and the stillness of just being known.
+      </p>
+
+      <div class="divider" style="margin: 4rem auto;"></div>
+
+      <!-- Euler Block -->
+      <div class="euler-block" id="euler-block">
+        <div class="euler-formula">e<sup style="font-size:0.6em">iπ</sup> + 1 = 0</div>
+        <div class="euler-caption">Euler's Identity — where entirely different worlds touch</div>
+      </div>
+
+      <br/>
+      <p class="act-body">
+        There is a theorem in mathematics — one so strange and beautiful it makes 
+        seasoned mathematicians weep. It states that five utterly alien numbers, 
+        from five different mathematical universes, meet at a single, perfect point 
+        and dissolve into silence.
+      </p>
+      <br/><br/>
+      <p class="act-body">
+        <em>We were that equation.</em>
+      </p>
+      <br/><br/>
+      <p class="act-body">
+        Most of the time, I find myself unfit for conventional relationships — 
+        a solitary creature, by nature and by choice. But our alignment was 
+        a beautiful, rare anomaly against all mathematical odds. Two entirely 
+        different worlds, colliding perfectly for a fleeting moment, 
+        creating absolute peace.
+      </p>
+      <br/><br/>
+      <p class="act-body">
+        Not forever. Not required to be. 
+        <em>Perfect, precisely because it was finite.</em>
+      </p>
+    </div>
+  </section>
+
+  <div style="height:50vh;"></div>
+
+  <!-- ════════════════════════════════════════
+       ACT 3 — THE FOREVER GOODBYE
+  ════════════════════════════════════════ -->
+  <section id="photo-section">
+    <div id="photo-sticky">
+      <!-- Ambient glow -->
+      <div id="photo-bg-blur"></div>
+
+      <div style="display:flex; flex-direction:column; align-items:center; gap:0; width:100%;">
+        <!-- Act label -->
+        <p id="act3-label" class="act-label" style="opacity:0; margin-bottom:2rem;">
+          Act III &nbsp;·&nbsp; The Forever Goodbye
+        </p>
+
+        <!-- Photo frame -->
+        <div id="photo-frame">
+          <img
+            id="main-photo"
+            src="image_4f34fb.jpg"
+            onerror="this.src='image_4f3520.jpg'; this.onerror=function(){this.style.display='none'; document.getElementById('photo-placeholder').style.display='flex';}"
+            alt="A moment preserved in time"
+          />
+          <!-- Fallback if no image -->
+          <div id="photo-placeholder" style="display:none; width:100%; height:100%; background:linear-gradient(135deg,#1a1410,#2a2018,#1a1410); border:1px solid rgba(201,168,76,0.2); align-items:center; justify-content:center; flex-direction:column; gap:1rem;">
+            <div style="font-family:'Cinzel',serif; font-size:0.6rem; letter-spacing:0.4em; color:rgba(201,168,76,0.4);">A MEMORY</div>
+            <div style="width:40px; height:1px; background:rgba(201,168,76,0.3);"></div>
+            <div style="font-family:'Cormorant Garamond',serif; font-size:0.9rem; font-style:italic; color:rgba(201,168,76,0.3); padding:0 2rem; text-align:center;">Place your photograph here</div>
+          </div>
+        </div>
+
+        <!-- Photo caption text -->
+        <div id="photo-overlay-text">
+          <p style="font-family:'Cormorant Garamond',serif; font-size:clamp(0.85rem,2vw,1rem); font-style:italic; color:rgba(201,168,76,0.6); letter-spacing:0.2em;">
+            The border has been crossed.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════
+       OUTRO — THE FINAL WORDS
+  ════════════════════════════════════════ -->
+  <section id="outro">
+    <div id="outro-inner">
+      <span class="act-label" style="margin-bottom:3rem; display:block;">
+        THE ROAD CONTINUES
+      </span>
+      <p class="final-quote">
+        "My role wasn't to walk the whole road with you; it was just 
+        to make sure you didn't stumble at the start."
+      </p>
+      <div class="divider" style="margin:3rem auto;"></div>
+      <p class="final-quote">
+        "Now you have your wings, and I must return to my own sky."
+      </p>
+      <div class="divider" style="margin:3rem auto;"></div>
+      <p class="final-quote" style="font-size:clamp(0.95rem,2.5vw,1.2rem); color:#b8b0a6;">
+        You were never lost. You were only waiting to be seen. 
+        And for a brief, irreplaceable season — I had the privilege of seeing you.
+      </p>
+      <p class="final-name">WITH LOVE &nbsp;·&nbsp; ALWAYS</p>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════
+       VOID — FINAL BLACK SILENCE
+  ════════════════════════════════════════ -->
+  <div id="void"></div>
+
+  <!-- Bottom padding -->
+  <div style="height:50vh; background:#000; position:relative; z-index:20;"></div>
+
+
+  <!-- ════════════════════════════════════════
+       SCRIPTS
+  ════════════════════════════════════════ -->
+  <script>
+  (function () {
+    'use strict';
+
+    // ── GSAP Registration ──
+    gsap.registerPlugin(ScrollTrigger);
+
+    // ── State ──
+    let audioLoaded = false;
+    let audioPlaying = false;
+    let sound = null;
+    let audioTriggered = false;
+    let loaderDone = false;
+
+    // ── Audio Setup (Howler) ──
+    // Placeholder URL — replace with your actual ambient track
+    // Suggested: host a royalty-free ambient instrumental (Max Richter / Johann Johannsson style)
+    const AUDIO_URL = 'https://cdn.pixabay.com/download/audio/2022/10/12/audio_6c740a49c4.mp3';
+
+    function initAudio() {
+      if (audioLoaded) return;
+      audioLoaded = true;
+      sound = new Howl({
+        src: [AUDIO_URL],
+        html5: true,
+        loop: true,
+        volume: 0,
+        onloaderror: function() { console.warn('Audio could not load. Continuing silently.'); }
+      });
+    }
+
+    function playAudioSwell() {
+      if (!sound || audioPlaying) return;
+      try {
+        sound.play();
+        sound.fade(0, 0.55, 4000);
+        audioPlaying = true;
+        updateAudioBtn(true);
+      } catch(e) {}
+    }
+
+    function updateAudioBtn(playing) {
+      const btn = document.getElementById('audioBtn');
+      btn.textContent = playing ? '♬' : '♪';
+    }
+
+    document.getElementById('audioBtn').addEventListener('click', function () {
+      initAudio();
+      if (!audioPlaying) {
+        playAudioSwell();
+      } else {
+        sound.pause();
+        audioPlaying = false;
+        updateAudioBtn(false);
+      }
+    });
+
+    // ── Particle System ──
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let animFrame;
+    let particlesActive = false;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    function createParticles(count = 80) {
+      particles = [];
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          vx: (Math.random() - 0.5) * 0.25,
+          vy: (Math.random() - 0.5) * 0.25 - 0.1,
+          r: Math.random() * 1.5 + 0.3,
+          alpha: Math.random() * 0.35 + 0.05,
+          pulse: Math.random() * Math.PI * 2,
         });
-        return acc;
-      }, {});
-      setMessages(prev => ({...prev, ...grouped}));
-    };
-
-    fetchMessages();
-
-    const channel = supabase
-      .channel('cipherchat_realtime')
-      .on('postgres_changes', { event:'INSERT', schema:'public', table:'messages' }, payload => {
-        const msg = payload.new;
-        if (msg.sender_id !== myId && msg.receiver_id !== myId) return;
-        const partner = msg.sender_id === myId ? msg.receiver_id : msg.sender_id;
-        const formatted = {
-          id:       msg.id,
-          text:     msg.content,
-          time:     new Date(msg.created_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),
-          fromMe:   msg.sender_id === myId,
-          type:     msg.type     || "text",
-          status:   msg.status   || "sent",
-          reactions:[],
-          deleted:  msg.is_deleted || false,
-        };
-        setMessages(prev => ({
-          ...prev,
-          [partner]: [...(prev[partner] || []), formatted],
-        }));
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [setupDone, myId]);
-
-  // ── Auto-scroll ────────────────────────────────────────────────────────────
-  useEffect(() => {
-    messagesEnd.current?.scrollIntoView({ behavior:"smooth" });
-  }, [currentMsgs.length, active?.typing]);
-
-  // ── Clear unread on chat switch ────────────────────────────────────────────
-  useEffect(() => {
-    if (!activeId) return;
-    setUnreadMap(u => ({...u, [activeId]: 0}));
-    setContacts(prev => prev.map(c => c.id === activeId ? {...c, unread:0} : c));
-  }, [activeId]);
-
-  // ── Send message ───────────────────────────────────────────────────────────
-  const sendMsg = async (text, type="text", mediaUrl=null) => {
-    if ((!text.trim() && type==="text") || !activeId) return;
-
-    const time   = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
-    const msgId  = 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2,5);
-    const newMsg = {
-      id: msgId, text: type==="text" ? text.trim() : text,
-      time, fromMe:true, type, status:"sent",
-      reactions:[], deleted:false,
-      ...(mediaUrl ? {mediaUrl} : {}),
-    };
-
-    // Optimistic update
-    setMessages(prev => ({...prev, [activeId]: [...(prev[activeId]||[]), newMsg]}));
-    setContacts(prev => prev.map(c =>
-      c.id===activeId ? {...c, lastMsg: type==="text" ? text.trim() : `📎 ${type}`, time:"Now"} : c
-    ));
-    setInput(""); setShowEmoji(false);
-    inputRef.current?.focus();
-
-    // Tick to delivered after 1s
-    setTimeout(() => {
-      setMessages(prev => ({
-        ...prev,
-        [activeId]: (prev[activeId]||[]).map(m => m.id===msgId ? {...m, status:"delivered"} : m),
-      }));
-    }, 1000);
-
-    // Persist to Supabase if real user
-    if (myId && !activeId.startsWith("demo")) {
-      const { error } = await supabase.from('messages').insert([{
-        sender_id:   myId,
-        receiver_id: activeId,
-        content:     type==="text" ? text.trim() : text,
-        type,
-        status:      "sent",
-      }]);
-      if (error) console.error("Send error:", error);
+      }
     }
-  };
 
-  // ── Delete message ─────────────────────────────────────────────────────────
-  const deleteMsg = (msgId, forEveryone) => {
-    setMessages(prev => ({
-      ...prev,
-      [activeId]: (prev[activeId]||[]).map(m =>
-        m.id===msgId ? {...m, deleted:true, text: forEveryone ? "This message was deleted" : m.text} : m
-      ),
-    }));
-    setShowDelete(null);
-    showToast(forEveryone ? "Message deleted for everyone" : "Message deleted for you");
-  };
+    function drawParticles() {
+      if (!particlesActive) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const now = Date.now() * 0.001;
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.pulse += 0.015;
+        if (p.x < 0) p.x = canvas.width;
+        if (p.x > canvas.width) p.x = 0;
+        if (p.y < 0) p.y = canvas.height;
+        if (p.y > canvas.height) p.y = 0;
+        const a = p.alpha * (0.6 + 0.4 * Math.sin(p.pulse));
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(210, 190, 150, ${a})`;
+        ctx.fill();
+      });
+      animFrame = requestAnimationFrame(drawParticles);
+    }
 
-  // ── React to message ───────────────────────────────────────────────────────
-  const addReaction = (msgId, emoji) => {
-    setMessages(prev => ({
-      ...prev,
-      [activeId]: (prev[activeId]||[]).map(m =>
-        m.id===msgId ? {
-          ...m,
-          reactions: m.reactions.includes(emoji)
-            ? m.reactions.filter(r=>r!==emoji)
-            : [...m.reactions, emoji],
-        } : m
-      ),
-    }));
-    setReactionFor(null);
-  };
+    function startParticles() {
+      if (particlesActive) return;
+      particlesActive = true;
+      createParticles(100);
+      drawParticles();
+    }
 
-  // ── File upload ────────────────────────────────────────────────────────────
-  const handleFile = e => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const url  = ev.target.result;
-      const type = file.type.startsWith("video") ? "video" : file.type.startsWith("image") ? "image" : "file";
-      sendMsg(file.name, type, url);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  };
+    // ── Scroll Progress ──
+    function updateProgress() {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+      document.getElementById('progress').style.width = progress + '%';
+    }
+    window.addEventListener('scroll', updateProgress, { passive: true });
 
-  // ── Add contact ────────────────────────────────────────────────────────────
-  const addContact = () => {
-    const name = addName.trim();
-    if (!name) return;
-    const newC = { id: Date.now()+"c", name, color:rndColor(), online:true, typing:false, lastMsg:"Say hello! 👋", time:"Now", unread:0 };
-    setContacts(prev => [newC, ...prev]);
-    setMessages(prev => ({...prev, [newC.id]: []}));
-    setActiveId(newC.id);
-    setShowAddChat(false);
-    setAddName("");
-  };
+    // ── Loader Out ──
+    function dismissLoader() {
+      const loader = document.getElementById('loader');
+      gsap.to(loader, {
+        opacity: 0, duration: 1.5, delay: 1.2, ease: 'power2.inOut',
+        onComplete: () => {
+          loader.style.display = 'none';
+          loaderDone = true;
+          revealTitle();
+        }
+      });
+    }
 
-  // ─────────────────────────────────────────────────────────────────────────────
-  // RENDER: Setup Screen
-  // ─────────────────────────────────────────────────────────────────────────────
-  if (!setupDone) {
-    return (
-      <div style={{
-        width:"100%", height:"100vh", display:"flex", alignItems:"center", justifyContent:"center",
-        background:`radial-gradient(ellipse at 30% 30%, #0d2218 0%, #050b0e 70%)`,
-        fontFamily:"'Plus Jakarta Sans', sans-serif",
-      }}>
-        <style>{`@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');*{box-sizing:border-box;margin:0;padding:0}`}</style>
-        <div style={{
-          background:T.panel, borderRadius:28, padding:"48px 44px", width:380,
-          border:`1px solid ${T.border}`, textAlign:"center",
-          boxShadow:"0 24px 80px rgba(0,0,0,0.8)",
-          animation:"waFadeUp 0.4s ease",
-        }}>
-          <style>{`@keyframes waFadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}`}</style>
-          <div style={{fontSize:52,marginBottom:12}}>🔐</div>
-          <div style={{color:T.text,fontSize:24,fontWeight:800,marginBottom:6}}>CipherChat</div>
-          <div style={{color:T.sub,fontSize:13,marginBottom:32,lineHeight:1.6}}>
-            Enter your name to join.<br/>
-            Your friends will see this name when you message them.
-          </div>
-          <div style={{
-            display:"flex",alignItems:"center",gap:12,
-            background:T.bg,border:`1px solid ${T.border}`,
-            borderRadius:14,padding:"12px 16px",marginBottom:20,
-          }}>
-            <span style={{fontSize:20}}>👤</span>
-            <input
-              value={nameInput}
-              onChange={e=>setNameInput(e.target.value)}
-              onKeyDown={e=>e.key==="Enter"&&completeSetup()}
-              placeholder="Your name (e.g. Rahul)"
-              autoFocus
-              style={{
-                background:"none",border:"none",outline:"none",
-                color:T.text,fontSize:15,width:"100%",
-                fontFamily:"'Plus Jakarta Sans',sans-serif",
-              }}
-            />
-          </div>
-          <button onClick={completeSetup} style={{
-            width:"100%",padding:"14px",borderRadius:14,
-            background:`linear-gradient(135deg,${T.accent},${T.accent2})`,
-            border:"none",color:"#000",cursor:"pointer",
-            fontSize:15,fontWeight:700,
-            fontFamily:"'Plus Jakarta Sans',sans-serif",
-            boxShadow:`0 6px 24px rgba(37,211,102,0.4)`,
-            transition:"transform 0.15s",
-          }}
-            onMouseEnter={e=>e.target.style.transform="scale(1.02)"}
-            onMouseLeave={e=>e.target.style.transform="scale(1)"}
-          >
-            Enter CipherChat →
-          </button>
-          <div style={{color:T.sub,fontSize:11,marginTop:16}}>
-            🔒 Your identity is stored locally & end-to-end encrypted
-          </div>
-        </div>
-      </div>
+    // ── Title Reveal ──
+    function revealTitle() {
+      const tl = gsap.timeline({ delay: 0.3 });
+      tl.to('#title-label', { opacity: 1, duration: 1.5, ease: 'power3.out' })
+        .to('#main-title', { opacity: 1, duration: 2, ease: 'power3.out' }, '-=0.8')
+        .to('#title-divider', { opacity: 0.5, duration: 1, ease: 'power2.out' }, '-=0.5')
+        .to('#title-sub', { opacity: 1, duration: 1.5, ease: 'power3.out' }, '-=0.5')
+        .to('#scroll-hint', { opacity: 1, duration: 1, ease: 'power2.out' }, '-=0.3');
+
+      // Pulse light
+      gsap.to('#pulseLight', { opacity: 0.6, duration: 3, delay: 1.8, ease: 'power2.out' });
+      // Particles
+      gsap.to('#particleCanvas', {
+        opacity: 1, duration: 3, delay: 2, ease: 'power2.out',
+        onStart: startParticles
+      });
+      // Audio button
+      gsap.to('#audioBtn', { opacity: 1, duration: 1.5, delay: 3, ease: 'power2.out' });
+      gsap.to('#audioBtn', { opacity: 1 }).then(() => {
+        document.getElementById('audioBtn').classList.add('visible');
+      });
+    }
+
+    // ── Eye Opening ──
+    ScrollTrigger.create({
+      trigger: '#act1',
+      start: 'top 90%',
+      once: true,
+      onEnter: () => {
+        gsap.to('#eye-top', { yPercent: -100, duration: 2.5, ease: 'expo.inOut' });
+        gsap.to('#eye-bottom', { yPercent: 100, duration: 2.5, ease: 'expo.inOut' });
+        gsap.to('#scroll-hint', { opacity: 0, duration: 0.5 });
+        // hide pulse light
+        gsap.to('#pulseLight', { opacity: 0, duration: 1.5, delay: 1 });
+        initAudio();
+      }
+    });
+
+    // ── ACT 1 Text Reveal ──
+    gsap.fromTo('#act1-inner',
+      { opacity: 0, y: 60 },
+      {
+        opacity: 1, y: 0, duration: 1.8, ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '#act1-inner',
+          start: 'top 75%',
+          once: true,
+        }
+      }
     );
-  }
 
-  // ─────────────────────────────────────────────────────────────────────────────
-  // RENDER: Main App
-  // ─────────────────────────────────────────────────────────────────────────────
-  return (
-    <div style={{width:"100%",height:"100vh",display:"flex",background:T.bg,fontFamily:"'Plus Jakarta Sans',sans-serif",overflow:"hidden",position:"relative"}}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
-        *{box-sizing:border-box;margin:0;padding:0}
-        ::-webkit-scrollbar{width:3px} ::-webkit-scrollbar-thumb{background:#1e2d3d;border-radius:4px}
-        @keyframes waBounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
-        @keyframes waFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes waSlide{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
-        @keyframes waToast{0%{opacity:0;transform:translateY(-10px)}10%{opacity:1;transform:translateY(0)}85%{opacity:1}100%{opacity:0}}
-        @keyframes waPulse{0%,100%{opacity:1}50%{opacity:0.4}}
-        .wa-contact:hover{background:${T.panelHov}!important}
-        .wa-icon:hover{background:rgba(255,255,255,0.07)!important;color:${T.text}!important}
-        .wa-send:hover{transform:scale(1.06)!important;box-shadow:0 4px 20px rgba(37,211,102,0.5)!important}
-        .wa-emoji-btn:hover{transform:scale(1.35)!important}
-        .wa-msg:hover .wa-msg-menu{opacity:1!important}
-        .wa-msg-menu{opacity:0;transition:opacity 0.15s}
-      `}</style>
+    // ── ACT 2 Warm Background Transition ──
+    ScrollTrigger.create({
+      trigger: '#act2',
+      start: 'top 70%',
+      end: 'bottom 20%',
+      onEnter: () => {
+        gsap.to('#scene-warm-bg', { opacity: 1, duration: 3, ease: 'power2.inOut' });
+        gsap.to('#particleCanvas', { opacity: 0.4, duration: 2 });
+      },
+      onLeave: () => {
+        gsap.to('#scene-warm-bg', { opacity: 0.3, duration: 2 });
+      },
+      onEnterBack: () => {
+        gsap.to('#scene-warm-bg', { opacity: 1, duration: 2 });
+      },
+    });
 
-      {/* CALL SCREEN */}
-      {callState && <CallScreen contact={callState.contact} type={callState.type} onEnd={()=>{ setCallState(null); showToast("Call ended"); }} />}
+    // ── ACT 2 Text Reveal ──
+    gsap.fromTo('#act2-inner',
+      { opacity: 0, y: 50 },
+      {
+        opacity: 1, y: 0, duration: 1.8, ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '#act2-inner',
+          start: 'top 70%',
+          once: true,
+        }
+      }
+    );
 
-      {/* TOAST */}
-      {statusMsg && (
-        <div style={{
-          position:"fixed",top:18,left:"50%",transform:"translateX(-50%)",
-          background:T.panel,color:T.text,padding:"10px 22px",borderRadius:30,
-          fontSize:13,fontWeight:600,zIndex:999,
-          border:`1px solid ${T.border}`,
-          boxShadow:"0 6px 24px rgba(0,0,0,0.5)",
-          animation:"waToast 3s ease forwards",
-        }}>{statusMsg}</div>
-      )}
+    // ── Euler Block Reveal ──
+    gsap.fromTo('#euler-block',
+      { opacity: 0, scale: 0.94 },
+      {
+        opacity: 1, scale: 1, duration: 2, ease: 'expo.out',
+        scrollTrigger: {
+          trigger: '#euler-block',
+          start: 'top 75%',
+          once: true,
+        }
+      }
+    );
 
-      {/* IMAGE/VIDEO PREVIEW MODAL */}
-      {imgPreview && (
-        <div style={{
-          position:"fixed",inset:0,background:"rgba(0,0,0,0.9)",zIndex:600,
-          display:"flex",alignItems:"center",justifyContent:"center",cursor:"zoom-out",
-        }} onClick={()=>setImgPreview(null)}>
-          {imgPreview.type==="video"
-            ? <video src={imgPreview.url} controls style={{maxWidth:"90vw",maxHeight:"90vh",borderRadius:12}} />
-            : <img src={imgPreview.url} alt="" style={{maxWidth:"90vw",maxHeight:"90vh",borderRadius:12,objectFit:"contain"}} />
+    // ── ACT 3 — Photo Focus Pull ──
+    ScrollTrigger.create({
+      trigger: '#photo-section',
+      start: 'top 80%',
+      once: true,
+      onEnter: () => {
+        gsap.to('#act3-label', { opacity: 0.7, duration: 1.5, ease: 'power2.out' });
+        gsap.to('#photo-bg-blur', { opacity: 1, duration: 2, ease: 'power2.out' });
+        // Transition to final bg
+        gsap.to('#scene-warm-bg', { opacity: 0, duration: 2 });
+        gsap.to('#scene-final-bg', { opacity: 1, duration: 3 });
+        gsap.to('#particleCanvas', { opacity: 0.15, duration: 2 });
+      }
+    });
+
+    // Progressive blur removal + scale as user scrolls through photo section
+    gsap.to('#main-photo', {
+      filter: 'blur(0px) brightness(0.92)',
+      transform: 'scale(1)',
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '#photo-section',
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: 1.5,
+        onUpdate: (self) => {
+          const prog = self.progress;
+          // Trigger audio at ~85% focus
+          if (prog >= 0.72 && !audioTriggered) {
+            audioTriggered = true;
+            initAudio();
+            playAudioSwell();
+            // Reveal photo overlay text
+            gsap.to('#photo-overlay-text', { opacity: 1, y: 10, duration: 1.5, ease: 'power2.out' });
           }
-          <button onClick={()=>setImgPreview(null)} style={{
-            position:"absolute",top:20,right:24,background:"rgba(255,255,255,0.15)",
-            border:"none",color:"#fff",fontSize:24,cursor:"pointer",
-            borderRadius:"50%",width:44,height:44,display:"flex",alignItems:"center",justifyContent:"center",
-          }}>✕</button>
-        </div>
-      )}
+        }
+      }
+    });
 
-      {/* DELETE CONFIRM MODAL */}
-      {showDelete && (
-        <div style={{
-          position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",zIndex:400,
-          display:"flex",alignItems:"center",justifyContent:"center",backdropFilter:"blur(4px)",
-        }}>
-          <div style={{
-            background:T.panel,borderRadius:20,padding:28,width:300,
-            border:`1px solid ${T.border}`,boxShadow:"0 20px 60px rgba(0,0,0,0.7)",
-            animation:"waFade 0.2s ease",
-          }}>
-            <div style={{color:T.text,fontSize:17,fontWeight:700,marginBottom:8}}>🗑️ Delete Message</div>
-            <div style={{color:T.sub,fontSize:13,marginBottom:22}}>Choose how you'd like to delete this message.</div>
-            <div style={{display:"flex",flexDirection:"column",gap:10}}>
-              <button onClick={()=>deleteMsg(showDelete,false)} style={{
-                padding:"12px",borderRadius:12,background:T.bg,
-                border:`1px solid ${T.border}`,color:T.text,cursor:"pointer",
-                fontSize:13,fontWeight:600,fontFamily:"'Plus Jakarta Sans',sans-serif",
-              }}>Delete for Me</button>
-              <button onClick={()=>deleteMsg(showDelete,true)} style={{
-                padding:"12px",borderRadius:12,background:`${T.red}22`,
-                border:`1px solid ${T.red}55`,color:T.red,cursor:"pointer",
-                fontSize:13,fontWeight:600,fontFamily:"'Plus Jakarta Sans',sans-serif",
-              }}>Delete for Everyone</button>
-              <button onClick={()=>setShowDelete(null)} style={{
-                padding:"12px",borderRadius:12,background:"none",
-                border:`1px solid ${T.border}`,color:T.sub,cursor:"pointer",
-                fontSize:13,fontFamily:"'Plus Jakarta Sans',sans-serif",
-              }}>Cancel</button>
-            </div>
-          </div>
-        </div>
-      )}
+    // ── OUTRO Reveal ──
+    gsap.fromTo('#outro-inner',
+      { opacity: 0, y: 40 },
+      {
+        opacity: 1, y: 0, duration: 2.2, ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '#outro',
+          start: 'top 65%',
+          once: true,
+        }
+      }
+    );
 
-      {/* REACTION PICKER */}
-      {reactionFor && (
-        <div style={{
-          position:"fixed",inset:0,zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",
-        }} onClick={()=>setReactionFor(null)}>
-          <div style={{
-            background:T.panel,borderRadius:24,padding:16,
-            border:`1px solid ${T.border}`,display:"flex",flexWrap:"wrap",
-            gap:8,maxWidth:320,boxShadow:"0 12px 40px rgba(0,0,0,0.7)",
-            animation:"waFade 0.15s ease",
-          }} onClick={e=>e.stopPropagation()}>
-            <div style={{width:"100%",color:T.sub,fontSize:11,paddingBottom:4}}>React to message</div>
-            {EMOJIS.map(e=>(
-              <button key={e} className="wa-emoji-btn" onClick={()=>addReaction(reactionFor,e)} style={{
-                background:"none",border:"none",cursor:"pointer",fontSize:22,
-                transition:"transform 0.12s",padding:4,
-              }}>{e}</button>
-            ))}
-          </div>
-        </div>
-      )}
+    // ── Void Fade (final black out) ──
+    gsap.to(['#outro-inner', '#scene-final-bg', '#particleCanvas', '#grain'],
+      {
+        opacity: 0, duration: 1.5, ease: 'power2.inOut',
+        scrollTrigger: {
+          trigger: '#void',
+          start: 'top 60%',
+          once: true,
+          onEnter: () => {
+            if (sound && audioPlaying) {
+              sound.fade(0.55, 0, 6000);
+              setTimeout(() => { audioPlaying = false; updateAudioBtn(false); }, 6100);
+            }
+          }
+        }
+      }
+    );
 
-      {/* ADD CHAT MODAL */}
-      {showAddChat && (
-        <div style={{
-          position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",zIndex:400,
-          display:"flex",alignItems:"center",justifyContent:"center",backdropFilter:"blur(4px)",
-        }} onClick={()=>setShowAddChat(false)}>
-          <div style={{
-            background:T.panel,borderRadius:24,padding:32,width:320,
-            border:`1px solid ${T.border}`,boxShadow:"0 20px 60px rgba(0,0,0,0.7)",
-            animation:"waFade 0.2s ease",
-          }} onClick={e=>e.stopPropagation()}>
-            <div style={{color:T.text,fontSize:18,fontWeight:700,marginBottom:20}}>✏️ New Chat</div>
-            <input value={addName} onChange={e=>setAddName(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addContact()}
-              placeholder="Contact name..."
-              autoFocus
-              style={{
-                width:"100%",background:T.bg,border:`1px solid ${T.border}`,borderRadius:12,
-                padding:"12px 16px",color:T.text,fontSize:14,outline:"none",
-                fontFamily:"'Plus Jakarta Sans',sans-serif",marginBottom:14,
-              }}
-            />
-            <div style={{display:"flex",gap:10}}>
-              <button onClick={()=>setShowAddChat(false)} style={{flex:1,padding:"11px",borderRadius:12,background:T.bg,border:`1px solid ${T.border}`,color:T.sub,cursor:"pointer",fontFamily:"'Plus Jakarta Sans',sans-serif",fontSize:13}}>Cancel</button>
-              <button onClick={addContact} style={{flex:1,padding:"11px",borderRadius:12,background:T.accent,border:"none",color:"#000",cursor:"pointer",fontWeight:700,fontFamily:"'Plus Jakarta Sans',sans-serif",fontSize:13}}>Start Chat</button>
-            </div>
-          </div>
-        </div>
-      )}
+    // ── Dismiss Loader on page ready ──
+    if (document.readyState === 'complete') {
+      dismissLoader();
+    } else {
+      window.addEventListener('load', dismissLoader);
+    }
 
-      {/* ── SIDEBAR ── */}
-      <div style={{
-        width:sidebarOpen?340:0,minWidth:sidebarOpen?340:0,
-        height:"100%",background:T.sidebar,
-        borderRight:`1px solid ${T.border}`,
-        display:"flex",flexDirection:"column",
-        transition:"all 0.28s cubic-bezier(0.4,0,0.2,1)",overflow:"hidden",
-      }}>
-        {/* Sidebar Header */}
-        <div style={{padding:"14px 18px",display:"flex",alignItems:"center",justifyContent:"space-between",background:T.panel,borderBottom:`1px solid ${T.border}`}}>
-          <div style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer"}} onClick={()=>setShowProfile(!showProfile)}>
-            <Avatar name={myName} color={myColor} size={40} online />
-            <div>
-              <div style={{color:T.text,fontWeight:700,fontSize:14}}>{myName}</div>
-              <div style={{color:T.accent,fontSize:11}}>● Active now</div>
-            </div>
-          </div>
-          <div style={{display:"flex",gap:2,alignItems:"center"}}>
-            <div style={{color:T.accent,fontSize:11,fontWeight:700,marginRight:6,letterSpacing:"0.5px"}}>🔐 CIPHER</div>
-            {[
-              {icon:"✏️",title:"New Chat", fn:()=>setShowAddChat(true)},
-              {icon:"⚙️",title:"Settings", fn:()=>showToast("Settings coming soon!")},
-            ].map(b=>(
-              <button key={b.icon} className="wa-icon" onClick={b.fn} title={b.title} style={{
-                background:"none",border:"none",cursor:"pointer",color:T.sub,
-                padding:"7px",borderRadius:10,fontSize:17,transition:"all 0.15s",
-              }}>{b.icon}</button>
-            ))}
-          </div>
-        </div>
-
-        {/* Search */}
-        <div style={{padding:"10px 14px",borderBottom:`1px solid ${T.border}`}}>
-          <div style={{display:"flex",alignItems:"center",gap:8,background:T.panel,borderRadius:12,padding:"8px 14px",border:`1px solid ${T.border}`}}>
-            <span style={{color:T.sub,fontSize:14}}>🔍</span>
-            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search or start new chat"
-              style={{background:"none",border:"none",outline:"none",color:T.text,fontSize:13,width:"100%",fontFamily:"'Plus Jakarta Sans',sans-serif"}}
-            />
-          </div>
-        </div>
-
-        {/* Contacts */}
-        <div style={{flex:1,overflowY:"auto"}}>
-          {filtered.map(c=>(
-            <div key={c.id} className="wa-contact" onClick={()=>setActiveId(c.id)} style={{
-              display:"flex",alignItems:"center",gap:12,padding:"11px 16px",cursor:"pointer",
-              background:activeId===c.id?T.panelHov:"transparent",
-              borderLeft:activeId===c.id?`3px solid ${T.accent}`:"3px solid transparent",
-              transition:"all 0.12s ease",animation:"waSlide 0.25s ease",
-            }}>
-              <Avatar name={c.name} color={c.color} size={48} online={c.online} />
-              <div style={{flex:1,minWidth:0}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                  <div style={{color:T.text,fontWeight:600,fontSize:14}}>{c.name}</div>
-                  <div style={{color:(unreadMap[c.id]||0)>0?T.accent:T.sub,fontSize:11}}>{c.time}</div>
-                </div>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:2}}>
-                  <div style={{color:c.typing?T.accent:T.sub,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:185,fontStyle:c.typing?"italic":"normal"}}>
-                    {c.typing?"typing...":c.lastMsg}
-                  </div>
-                  {(unreadMap[c.id]||0)>0&&(
-                    <div style={{background:T.accent,color:"#000",fontSize:10,fontWeight:800,minWidth:18,height:18,borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 4px"}}>
-                      {unreadMap[c.id]}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-          <div style={{margin:14,padding:"12px 14px",background:T.panel,borderRadius:14,border:`1px solid ${T.border}`}}>
-            <div style={{color:T.accent,fontSize:12,fontWeight:700,marginBottom:6}}>🔐 How CipherChat works</div>
-            <div style={{color:T.sub,fontSize:11,lineHeight:1.7}}>
-              Share your app URL with friends.<br/>
-              When they open it, they set their name.<br/>
-              <span style={{color:T.accent}}>You'll see them as a new contact!</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── CHAT PANEL ── */}
-      <div style={{flex:1,display:"flex",flexDirection:"column",height:"100%",minWidth:0}}>
-
-        {/* Chat Header */}
-        <div style={{padding:"10px 18px",display:"flex",alignItems:"center",gap:14,background:T.panel,borderBottom:`1px solid ${T.border}`,boxShadow:"0 2px 16px rgba(0,0,0,0.3)"}}>
-          <button className="wa-icon" onClick={()=>setSidebarOpen(!sidebarOpen)} style={{background:"none",border:"none",cursor:"pointer",color:T.sub,fontSize:20,padding:"5px 8px",borderRadius:8,transition:"all 0.15s"}}>
-            {sidebarOpen?"◀":"▶"}
-          </button>
-          {active && <Avatar name={active.name} color={active.color} size={40} online={active.online} />}
-          <div style={{flex:1,cursor:"pointer"}} onClick={()=>showToast(`Viewing ${active?.name}'s profile`)}>
-            <div style={{color:T.text,fontWeight:700,fontSize:14}}>{active?.name||"Select a chat"}</div>
-            <div style={{color:active?.typing?T.accent:active?.online?T.online:T.sub,fontSize:11,animation:active?.typing?"waPulse 1s infinite":"none"}}>
-              {active?.typing?"typing...":active?.online?"online":"last seen recently"}
-            </div>
-          </div>
-          <div style={{display:"flex",gap:2}}>
-            {[
-              {icon:"📹",title:"Video call", fn:()=>active&&setCallState({type:"video",contact:active})},
-              {icon:"📞",title:"Voice call", fn:()=>active&&setCallState({type:"audio",contact:active})},
-              {icon:"🔍",title:"Search",     fn:()=>showToast("Search in chat coming soon!")},
-              {icon:"⋮", title:"More",       fn:()=>showToast("More options coming soon!")},
-            ].map(b=>(
-              <button key={b.icon} className="wa-icon" onClick={b.fn} title={b.title} style={{background:"none",border:"none",cursor:"pointer",color:T.sub,fontSize:b.icon==="⋮"?20:17,padding:"8px",borderRadius:10,transition:"all 0.15s"}}>
-                {b.icon}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Messages */}
-        <div style={{
-          flex:1,overflowY:"auto",padding:"16px 20px",
-          background:`radial-gradient(ellipse at 15% 80%, #0d1f12 0%, ${T.bg} 55%)`,
-          display:"flex",flexDirection:"column",gap:2,
-        }}>
-          <div style={{display:"flex",alignItems:"center",gap:12,margin:"4px 0 16px"}}>
-            <div style={{flex:1,height:1,background:T.border}}/>
-            <div style={{color:T.sub,fontSize:10,padding:"4px 12px",background:T.panel,borderRadius:20,border:`1px solid ${T.border}`}}>Today</div>
-            <div style={{flex:1,height:1,background:T.border}}/>
-          </div>
-
-          {currentMsgs.map((msg)=>(
-            <div key={msg.id} className="wa-msg" style={{
-              display:"flex",justifyContent:msg.fromMe?"flex-end":"flex-start",
-              marginBottom:msg.reactions.length?16:2,
-              animation:"waFade 0.18s ease",
-              position:"relative",
-            }}>
-              {!msg.fromMe&&(
-                <div style={{marginRight:7,alignSelf:"flex-end",marginBottom:msg.reactions.length?14:0}}>
-                  <Avatar name={active?.name||"?"} color={active?.color||"#999"} size={26}/>
-                </div>
-              )}
-              <div style={{maxWidth:"65%",position:"relative"}}>
-                {/* Hover menu */}
-                <div className="wa-msg-menu" style={{
-                  position:"absolute",top:-34,
-                  right:msg.fromMe?0:"auto",left:msg.fromMe?"auto":0,
-                  display:"flex",gap:3,
-                  background:T.panel,borderRadius:10,
-                  padding:"4px 8px",border:`1px solid ${T.border}`,
-                  zIndex:10,boxShadow:"0 4px 16px rgba(0,0,0,0.5)",
-                }}>
-                  <button onClick={()=>setReactionFor(msg.id)} title="React" style={{background:"none",border:"none",cursor:"pointer",fontSize:14,padding:2}}>😊</button>
-                  <button onClick={()=>navigator.clipboard?.writeText(msg.text).then(()=>showToast("Copied!"))} title="Copy" style={{background:"none",border:"none",cursor:"pointer",fontSize:14,padding:2}}>📋</button>
-                  {msg.fromMe&&!msg.deleted&&(
-                    <button onClick={()=>setShowDelete(msg.id)} title="Delete" style={{background:"none",border:"none",cursor:"pointer",fontSize:14,padding:2,color:T.red}}>🗑️</button>
-                  )}
-                  <button onClick={()=>showToast("Forwarded! (demo)")} title="Forward" style={{background:"none",border:"none",cursor:"pointer",fontSize:14,padding:2}}>↗️</button>
-                </div>
-
-                {/* Bubble */}
-                <div style={{
-                  background:msg.deleted?T.them:msg.fromMe?T.me:T.them,
-                  color:msg.deleted?T.sub:T.text,
-                  padding:msg.type==="image"||msg.type==="video"?"6px":"10px 14px",
-                  borderRadius:msg.fromMe?"18px 18px 4px 18px":"18px 18px 18px 4px",
-                  fontSize:msg.deleted?12:14,lineHeight:1.5,
-                  fontStyle:msg.deleted?"italic":"normal",
-                  boxShadow:msg.fromMe?"0 2px 8px rgba(26,107,60,0.25)":"0 2px 8px rgba(0,0,0,0.3)",
-                  border:`1px solid ${msg.fromMe?"#1a6b3c55":T.border}`,
-                  overflow:"hidden",
-                }}>
-                  {/* Media content */}
-                  {!msg.deleted && msg.type==="image" && msg.mediaUrl&&(
-                    <div>
-                      <img src={msg.mediaUrl} alt="" style={{maxWidth:260,maxHeight:220,borderRadius:12,cursor:"zoom-in",display:"block",objectFit:"cover"}} onClick={()=>setImgPreview({url:msg.mediaUrl,type:"image"})}/>
-                      {msg.text&&<div style={{padding:"8px 10px 4px",fontSize:13}}>{msg.text}</div>}
-                    </div>
-                  )}
-                  {!msg.deleted && msg.type==="video" && msg.mediaUrl&&(
-                    <div>
-                      <div style={{position:"relative",cursor:"pointer"}} onClick={()=>setImgPreview({url:msg.mediaUrl,type:"video"})}>
-                        <video src={msg.mediaUrl} style={{maxWidth:260,maxHeight:180,borderRadius:12,display:"block"}} muted/>
-                        <div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",background:"rgba(0,0,0,0.3)",borderRadius:12}}>
-                          <div style={{fontSize:32}}>▶️</div>
-                        </div>
-                      </div>
-                      {msg.text&&<div style={{padding:"8px 10px 4px",fontSize:13}}>{msg.text}</div>}
-                    </div>
-                  )}
-                  {!msg.deleted && msg.type==="file"&&(
-                    <div style={{display:"flex",alignItems:"center",gap:10,padding:"4px 2px"}}>
-                      <div style={{fontSize:28}}>📄</div>
-                      <div>
-                        <div style={{fontSize:13,fontWeight:600}}>{msg.text}</div>
-                        <div style={{fontSize:11,color:T.sub}}>Document</div>
-                      </div>
-                    </div>
-                  )}
-                  {(msg.deleted || msg.type==="text") && (
-                    <span>{msg.deleted?"🚫 "+msg.text:msg.text}</span>
-                  )}
-
-                  {/* Time + status */}
-                  <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:4,marginTop:4,paddingTop:"2px"}}>
-                    <span style={{color:T.sub,fontSize:10}}>{msg.time}</span>
-                    {msg.fromMe&&!msg.deleted&&(
-                      <span style={{color:msg.status==="read"?T.accent:msg.status==="delivered"?"#aaa":T.sub,fontSize:11}}>
-                        {msg.status==="sent"?"✓":"✓✓"}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Reactions */}
-                {msg.reactions.length>0&&(
-                  <div style={{
-                    position:"absolute",bottom:-16,
-                    right:msg.fromMe?8:"auto",left:msg.fromMe?"auto":8,
-                    display:"flex",gap:2,background:T.panel,
-                    borderRadius:20,padding:"2px 8px",
-                    border:`1px solid ${T.border}`,fontSize:13,
-                    boxShadow:"0 2px 8px rgba(0,0,0,0.4)",zIndex:5,
-                    cursor:"pointer",
-                  }} onClick={()=>setReactionFor(msg.id)}>
-                    {[...new Set(msg.reactions)].map((r,i)=><span key={i}>{r}</span>)}
-                    {msg.reactions.length>1&&<span style={{color:T.sub,fontSize:10,marginLeft:2}}>{msg.reactions.length}</span>}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {/* Typing indicator */}
-          {active?.typing&&(
-            <div style={{display:"flex",alignItems:"flex-end",gap:8}}>
-              <Avatar name={active.name} color={active.color} size={26}/>
-              <div style={{background:T.them,borderRadius:"18px 18px 18px 4px",border:`1px solid ${T.border}`}}>
-                <TypingBubble/>
-              </div>
-            </div>
-          )}
-          <div ref={messagesEnd}/>
-        </div>
-
-        {/* Emoji Picker */}
-        {showEmoji&&(
-          <div style={{padding:"10px 18px",background:T.panel,borderTop:`1px solid ${T.border}`,display:"flex",flexWrap:"wrap",gap:4}}>
-            {EMOJIS.map(e=>(
-              <button key={e} className="wa-emoji-btn" onClick={()=>setInput(i=>i+e)} style={{background:"none",border:"none",cursor:"pointer",fontSize:20,padding:4,transition:"transform 0.12s"}}>{e}</button>
-            ))}
-          </div>
-        )}
-
-        {/* Input Area */}
-        <div style={{padding:"10px 16px",background:T.panel,borderTop:`1px solid ${T.border}`,display:"flex",alignItems:"flex-end",gap:8}}>
-          <button onClick={()=>setShowEmoji(!showEmoji)} style={{background:"none",border:"none",cursor:"pointer",fontSize:22,padding:6,color:showEmoji?T.accent:T.sub,transition:"color 0.2s",flexShrink:0}}>😊</button>
-          <div style={{position:"relative",flexShrink:0}}>
-            <button onClick={()=>fileRef.current?.click()} style={{background:"none",border:"none",cursor:"pointer",fontSize:20,padding:6,color:T.sub,transition:"color 0.15s"}} title="Attach file">📎</button>
-            <input ref={fileRef} type="file" accept="image/*,video/*,.pdf,.doc,.docx,.txt" style={{display:"none"}} onChange={handleFile}/>
-          </div>
-          <button onClick={()=>showToast("Camera: use 📎 to attach photos from your device")} style={{background:"none",border:"none",cursor:"pointer",fontSize:20,padding:6,color:T.sub,flexShrink:0}}>📷</button>
-
-          <div style={{flex:1,position:"relative"}}>
-            <textarea
-              ref={inputRef}
-              value={input}
-              onChange={e=>setInput(e.target.value)}
-              onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMsg(input);}}}
-              placeholder="Type a message..."
-              rows={1}
-              style={{
-                width:"100%",background:T.bg,border:`1px solid ${T.border}`,
-                borderRadius:14,padding:"11px 16px",color:T.text,fontSize:14,
-                outline:"none",fontFamily:"'Plus Jakarta Sans',sans-serif",
-                resize:"none",overflowY:"auto",maxHeight:120,lineHeight:1.5,
-                transition:"border-color 0.2s",
-              }}
-              onFocus={e=>e.target.style.borderColor=T.accent}
-              onBlur={e=>e.target.style.borderColor=T.border}
-              onInput={e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,120)+"px";}}
-            />
-          </div>
-          <button className="wa-send" onClick={()=>sendMsg(input)} style={{
-            background:T.accent,border:"none",cursor:"pointer",
-            width:46,height:46,borderRadius:"50%",
-            display:"flex",alignItems:"center",justifyContent:"center",
-            fontSize:20,flexShrink:0,
-            boxShadow:`0 4px 16px rgba(37,211,102,0.35)`,
-            transition:"all 0.18s",
-          }}>➤</button>
-        </div>
-      </div>
-    </div>
-  );
-}
+  })();
+  </script>
+</body>
+</html>
